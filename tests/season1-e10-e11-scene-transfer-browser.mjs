@@ -97,6 +97,13 @@ try{
    await page.locator('#restart').click();
    assert.equal(await page.locator('#revisit').isVisible(),false);
    assert.equal(await page.locator('#return-models').isVisible(),true,'E11 restart keeps the verified E10 model');
+   const resetPacket=await page.evaluate(()=>JSON.parse(decodeURIComponent(location.hash.slice('#paper-loop='.length))));
+   assert.equal(resetPacket.e11.length,0,'E11 reset removes its stale FIRST/NOW history from the entry URL');
+   assert.ok(resetPacket.e10.length>0,'E11 reset retains the replay-verified E10 model');
+   await page.reload();
+   await page.waitForFunction(()=>document.querySelector('#e10-linked-context')?.textContent?.includes('observed 2 fictional traces'));
+   assert.equal(await page.locator('#revisit').isVisible(),false,'E11 FIRST/NOW comparison stays reset after Reload');
+   assert.equal(await page.locator('#return-models').isVisible(),true,'Reload preserves only the earned E10 context');
    await page.locator('#e10-return').click();
    await page.waitForFunction(()=>document.querySelector('#stage')?.textContent?.includes('finished'));
    assert.match(await page.locator('#stage').innerText(),/finished/);

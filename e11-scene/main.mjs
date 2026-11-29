@@ -67,6 +67,15 @@ const returnModelLines={
 };
 const returnModelButtons=[...$('return-models').querySelectorAll('button')];
 let selectedReturnModel=null;
+function paperTransferFragment(){
+ return linkedE10&&encodeLoopTransfer(linkedE10,state,upstream,linkedQuestionTrial,
+  paperHillTraceRevisit(linkedE10,upstream,linkedQuestionTrial)?markerTrial:null,
+  paperE10UseRevisit(linkedE10,linkedUseTrial)?linkedUseTrial:null);
+}
+function replaceEntryFragment(){
+ const fragment=paperTransferFragment();
+ history.replaceState(null,'',location.pathname+location.search+(fragment||''));
+}
 function showReturnModel(id){
  selectedReturnModel=id;
  for(const button of returnModelButtons)
@@ -894,9 +903,7 @@ function render(){
  e10NeedsWorld();
  e10UseWorld();
  const linked=linkedE10&&viewE10(linkedE10);
- const fragment=linkedE10&&encodeLoopTransfer(linkedE10,state,upstream,linkedQuestionTrial,
-  paperHillTraceRevisit(linkedE10,upstream,linkedQuestionTrial)?markerTrial:null,
-  paperE10UseRevisit(linkedE10,linkedUseTrial)?linkedUseTrial:null);
+ const fragment=paperTransferFragment();
  const returnLink=$('e10-return');
  returnLink.hidden=true;returnLink.removeAttribute('href');
  if(fragment){returnLink.href='../e10-scene/'+fragment;returnLink.hidden=false;}
@@ -945,5 +952,5 @@ $('begin').addEventListener('click',()=>{begun=true;render();});
 $('e10-callback').addEventListener('click',()=>{if(state.reviewed){screen='callback';render();}});
 $('e11-back').addEventListener('click',()=>{screen='trial';render();});
 $('undo-paper').addEventListener('click',undoModelAction);
-$('restart').addEventListener('click',()=>{tool='walk';begun=false;screen='trial';revisitFocus='quiet_reader';roleCell=null;mapView='now';clearPlan();act({type:'reset'});});
+$('restart').addEventListener('click',()=>{tool='walk';begun=false;screen='trial';revisitFocus='quiet_reader';roleCell=null;mapView='now';clearPlan();act({type:'reset'});replaceEntryFragment();});
 render();
