@@ -110,6 +110,11 @@ try{
    await page.locator('#e10-return').click();
    await page.locator('#restart').click();
    assert.equal(await page.locator('#e11-paper').isVisible(),false,'E10 reset withdraws E11 link');
+   assert.equal(new URL(page.url()).hash,'','direct E10 reset clears the stale E11 loop packet');
+   await page.reload();
+   await page.waitForFunction(()=>document.querySelector('#stage')?.textContent?.includes('opening'));
+   assert.equal(await page.locator('#e11-paper').isVisible(),false,
+    'E11 remains withdrawn after E10 reset and reload');
    await page.goto(base+'/e11-scene/');
    await page.waitForFunction(()=>document.querySelector('#begin')?.hidden===false &&
     document.querySelector('#e10-linked-context')?.textContent?.includes('Direct E11 authoring'));

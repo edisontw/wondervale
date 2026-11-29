@@ -196,6 +196,13 @@ const linkedE04=upstream?.e04||null,linkedE05=upstream?.e05||null;
 let linkedE11=loop?.e11||null;
 let recheckRole=null,recheckSlot=null;
 let linkedMarkerTrial=loop?.markerTrial||null;
+function replaceRestartEntry(){
+ let fragment=linkedE04&&linkedE05&&linkedE06&&linkedE07&&linkedE08&&linkedE09?
+  encodeMemoryCourtyard(linkedE04,linkedE05,linkedE06,linkedE07,linkedE08,linkedE09,state)||'':'';
+ if(!fragment&&linkedE08&&linkedE09)
+  fragment=encodeUnnamedTransfer(linkedE08,linkedE09,state,linkedE07,linkedE06)||'';
+ history.replaceState(null,'',location.pathname+location.search+fragment);
+}
 const linkedHillWorld=hillWorld(linkedE09);
 const linkedClueSource=clueSource(linkedE08,linkedE09);
 const linkedQuestionSource=questionSource(linkedE07,linkedE08,linkedE09);
@@ -643,6 +650,13 @@ $('ground-provenance-reset').addEventListener('click',()=>{
 });
 for(const [id,role] of [['recheck-reader','quiet_reader'],['recheck-group','activity_group']])
  $(id).addEventListener('click',()=>{recheckRole=role;recheckSlot=null;renderE11NeedRecheck();});
-$('restart').addEventListener('click',()=>{recheckRole=null;recheckSlot=null;useTrial=freshUseTrial();groundTrial=freshGroundTrial();state=fresh();linkedE11=null;linkedMarkerTrial=null;clueTrial=freshTrial();questionTrial=freshQuestion();screen='courtyard';comparisonLayer='now';render();if(window.parent!==window)window.parent.postMessage({type:'wondervale-alpha-e10-restart'},location.origin);});
+$('restart').addEventListener('click',()=>{
+ recheckRole=null;recheckSlot=null;useTrial=freshUseTrial();groundTrial=freshGroundTrial();
+ state=fresh();linkedE11=null;linkedMarkerTrial=null;clueTrial=freshTrial();
+ questionTrial=freshQuestion();screen='courtyard';comparisonLayer='now';
+ replaceRestartEntry();render();
+ if(window.parent!==window)
+  window.parent.postMessage({type:'wondervale-alpha-e10-restart'},location.origin);
+});
 render();
 </script></main></body></html>

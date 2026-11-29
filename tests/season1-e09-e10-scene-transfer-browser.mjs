@@ -107,6 +107,15 @@ try{
    assert.deepEqual(errors,[]);
    await page.locator('#restart').click();
    assert.match(await page.locator('#stage').innerText(),/opening/);
+   assert.match(page.url(),/#paper-unnamed=/,
+    'E10 restart keeps the earned E08/E09 context but clears E10/E11 history');
+   await page.reload();
+   await page.waitForFunction(()=>document.querySelector('#stage')?.textContent?.includes('opening'));
+   assert.equal(await page.locator('#e09-return').isVisible(),true,
+    'E09 stays available after the E10 restart and reload');
+   assert.equal(await page.locator('#e11-paper').isVisible(),false,
+    'E10 and downstream E11 remain reset after reload');
+   assert.deepEqual(await page.evaluate(()=>Object.keys(localStorage)),['paper-transfer-sentinel']);
    assert.equal(await page.locator('#paper-comparison').isVisible(),false);
    assert.equal(await page.locator('#hill-world-panel').isVisible(),true);
    assert.equal(await page.locator('#clue-map [data-ray]').count(),0);

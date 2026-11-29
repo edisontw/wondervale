@@ -67,6 +67,8 @@ The inventory proves **3 accepted episode experiences + a fictional playable E04
 - These E08 changes remain on the same isolated local branch with no remote branch, PR or CI run; PR #393 remains open/Draft at its separately checked head. E05–E11 remain PAPER and production locked.
 - E09 had the same stale-fragment defect: Reset cleared its in-memory survey but Reload replayed the finished E09 packet and downstream E10 context. Restart now rewrites the entry URL to the replay-validated E04–E08 context, with a fresh E09 and no E10 state. The full E04–E09 browser journey reproduced the failure before the fix, then passed at 3 viewports; the E09 scene regression passed at 4 viewports. Focused E09, E08→E09, E09→E10 and full handoff Node checks passed 19/19.
 - E09 changes remain on the same isolated local branch with no remote branch, PR or CI run; PR #393 remains open/Draft at its separately checked head. No production or Owner-gated state changed.
+- E10 Restart also left its incoming URL fragment unchanged, so Reload restored the completed PAPER investigation and E11 handoff. Restart now replaces it with validated E04–E09 upstream context only, or clears it on direct E10 entry; E10/E11 action histories and model trials reset. E09→E10 transfer Chromium reproduced the stale replay before the fix and passed at 3 viewports afterward; the E10 shell passed at 4 viewports; E10→E11 FIRST/NOW/reset regression passed at 3 viewports. Focused E10 story, transfer, E10→E11 and use-staging Node checks passed 18/18.
+- E10 changes remain on the same isolated local branch with no remote branch, PR or CI run; PR #393 remains open/Draft at its separately checked head. E05–E11 remain PAPER and production locked.
 
 ## Outstanding blockers and validation
 
