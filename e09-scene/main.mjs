@@ -25,6 +25,13 @@ let state=incoming?.e09||fresh();
 const linkedE08=incoming?.e08||null,linkedE07=incoming?.e07||null,linkedE06=incoming?.e06||null;
 const linkedE04=incoming?.e04||null,linkedE05=incoming?.e05||null;
 let linkedE10=incoming?.e10||null;
+function replaceRestartEntry(){
+ let fragment=linkedE04&&linkedE05&&linkedE06&&linkedE07&&linkedE08?
+  encodeMemoryHill(linkedE04,linkedE05,linkedE06,linkedE07,linkedE08,state)||'':'';
+ if(!fragment&&linkedE08)
+  fragment=encodeHillTransfer(linkedE08,state,linkedE07,linkedE06)||'';
+ history.replaceState(null,'',location.pathname+location.search+fragment);
+}
 const linkedLampWorld=lanternWorld(linkedE08);
 let lampLayer='now';
 let fieldPlan={question:'access',anchor:null,feedback:''};
@@ -42,7 +49,15 @@ actor.className='milo';actor.textContent='Milo';actor.setAttribute('aria-hidden'
 const adjacent=(a,b)=>SAFE_EDGES.some(e=>(e.a===a&&e.b===b)||(e.b===a&&e.a===b));
 const required=['boundary_sign','disturbed_ground','runoff_marks','distant_symbol'];
 function act(action){state=dispatch(state,wrap(action));render();}
-function navigate(type){state=dispatch(state,nav(type));if(type==='restart'){linkedE10=null;fieldPlan={question:'access',anchor:null,feedback:''};selectedGround='disturbed_ground';selectedSightline='light';}render();}
+function navigate(type){
+ state=dispatch(state,nav(type));
+ if(type==='restart'){
+  linkedE10=null;fieldPlan={question:'access',anchor:null,feedback:''};
+  selectedGround='disturbed_ground';selectedSightline='light';
+  replaceRestartEntry();
+ }
+ render();
+}
 function button(host,label,action,disabled=false,pressed=false){
   const b=document.createElement('button');b.type='button';b.textContent=label;
   b.disabled=disabled||!can(state,wrap(action));
