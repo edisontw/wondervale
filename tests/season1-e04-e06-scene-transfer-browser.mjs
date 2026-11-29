@@ -179,8 +179,18 @@ try{
    await e08('restart');
    assert.equal(await page.locator('#e09-transfer').isVisible(),false,
     'E08 restart withdraws the downstream E09 link');
+   assert.match(page.url(),/#paper-memory-station-garden-shortcut-steps=/,
+    'E08 restart keeps the validated E04–E07 and E06 garden context');
+   await page.reload();
+   await page.waitForFunction(()=>document.querySelector('#stage')?.textContent.includes('E08 opening'));
+   assert.equal(await page.locator('#e07-return').isVisible(),true);
+   assert.equal(await page.locator('#e09-transfer').isVisible(),false);
+   assert.match(await page.locator('#lamp-state').innerText(),/Lower A: OFF.*Lower B: OFF/);
+   assert.deepEqual(await page.evaluate(()=>Object.keys(localStorage)),['arc1-e06-sentinel']);
    await page.locator('#e07-return').click();
    await page.waitForFunction(()=>document.querySelector('#route-feedback')?.textContent.includes('reviewed'));
+   assert.equal(await page.locator('#e06-world').isVisible(),true,
+    'E06 Current/Lower Garden visualization survives E08 restart and reload');
    await e07('restart');
    assert.match(await page.locator('#stage').innerText(),/opening/);
    await page.locator('#e06-return').click();

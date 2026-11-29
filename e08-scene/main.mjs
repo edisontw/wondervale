@@ -19,6 +19,12 @@ let linkedE09=memoryHill?.e09||hillIncoming?.e09||null;
 let selectedHillQuestion=null; // UI focus only; never a replay/approval flag.
 let approach={layout:'first',view:'first',pins:[]},shadow=freshShadow();
 const linkedE04=lantern?.e04||null,linkedE05=lantern?.e05||null;
+function replaceRestartEntry(){
+ let fragment=linkedE04&&linkedE05&&linkedE06&&linkedE07?
+  encodeMemoryLantern(linkedE04,linkedE05,linkedE06,linkedE07,state)||'':'';
+ if(!fragment&&linkedE07)fragment=encodeStepsTransfer(linkedE07,state,linkedE06)||'';
+ history.replaceState(null,'',location.pathname+location.search+fragment);
+}
 const $=id=>document.getElementById(id);
 const a=(type,key,value)=>({scene:'story',action:key?{type,[key]:value}:{type}});
 const n=type=>({scene:'nav',type});
@@ -58,7 +64,9 @@ for(const [host,items] of Object.entries(groups))for(const [key,label,action] of
   }
   const restarted=action.scene==='nav'&&action.type==='restart';
   if(restarted){linkedE09=null;selectedHillQuestion=null;approach={layout:'first',view:'first',pins:[]};shadow=freshShadow();}
-  state=dispatch(state,action);render();
+  state=dispatch(state,action);
+  if(restarted)replaceRestartEntry();
+  render();
   if(restarted&&window.parent!==window)
    window.parent.postMessage({type:'wondervale-alpha-e08-restart'},location.origin);
  });$(host).append(b);

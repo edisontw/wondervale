@@ -120,6 +120,18 @@ try{
    await page.waitForFunction(()=>document.querySelector('#stage')?.textContent.includes('E08 finished'));
    assert.match(await page.locator('#trace-detail').innerText(),/never moved/);
    await hit('restart');
+   assert.match(await page.locator('#stage').innerText(),/E08 opening/);
+   assert.match(page.url(),/#paper-steps=/,'restart keeps only the validated upstream E07 handoff');
+   await page.reload();
+   await page.waitForFunction(()=>document.querySelector('#stage')?.textContent.includes('E08 opening'));
+   assert.equal(await page.locator('#e07-return').isVisible(),true,
+     'E07 upstream handoff survives the E08 restart and reload');
+   assert.equal(await page.locator('#connector-world-panel').isVisible(),true,
+     'reviewed E07 connector remains visible after E08 restart and reload');
+   assert.equal(await page.locator('#e09-transfer').isVisible(),false,
+     'restart clears the completed E08 state and downstream E09 handoff');
+   assert.match(await page.locator('#lamp-state').innerText(),/Lower A: OFF.*Lower B: OFF/);
+   assert.deepEqual(await page.evaluate(()=>Object.keys(localStorage)),['paper-sentinel']);
    assert.equal(await page.locator('#connector-world-panel').isVisible(),true);
    assert.equal(await page.locator('#connector-now-grid [data-conflict="true"]').count(),0);
    assert.match(await page.locator('#lamp-state').innerText(),/Lower A: OFF.*Lower B: OFF/);
