@@ -21,6 +21,12 @@ let gardenWorldView='now',flowChannel='blocked',flowPhase='first',stepsView='fir
 const a=(type,value)=>({scene:'story',action:value===undefined?{type}:{type,value}});
 const n=type=>({scene:'nav',type});
 const w=(type,value)=>({scene:'walkthrough',type,...(value===undefined?{}:{value})});
+function replaceRestartEntry(){
+ const fragment=linkedE04&&linkedE05&&linkedE06?
+  encodeMemoryGardenShortcut(linkedE04,linkedE05,linkedE06,state)||'':
+  linkedE06?encodeTransfer(linkedE06,state)||'':'';
+ history.replaceState(null,'',location.pathname+location.search+fragment);
+}
 const rows=[
  ['start','Begin Finn’s PAPER idea',a('start')],
  ['walk-entry','Walk Milo to Entry',a('walk','entry')],
@@ -63,7 +69,7 @@ for(const [host,items] of Object.entries(groups))for(const [key,label,action] of
  const b=document.createElement('button');b.type='button';b.dataset.key=key;b.textContent=label;
  b.addEventListener('click',()=>{state=dispatch(state,action);
   const restarted=action.scene==='nav'&&action.type==='restart';
-  if(restarted)linkedE08=freshE08();
+  if(restarted){linkedE08=freshE08();replaceRestartEntry();}
   render();
   if(restarted&&window.parent!==window)
    window.parent.postMessage({type:'wondervale-alpha-e07-restart'},location.origin);

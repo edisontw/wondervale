@@ -58,6 +58,12 @@ The inventory proves **3 accepted episode experiences + a fictional playable E04
 - **Next unique in-scope task after this finite schedule:** continue priority 4 with an E09–E11 story, character-reaction and direct-action audit, then check E11 FIRST/NOW and Alpha Chronicle regressions. Keep E05–E11 PAPER and production locked; Issue #109 physical cart clearance and PR #114 source authority remain open, S/N restricted, North Hill CLOSED and Common UNKNOWN.
 - **Latest integrated runtime SHA:** `d8bf978cee864ce3e4dc8974b21d562e96595657`.
 
+## 2026-11-30 — E07 Restart/Reload URL consistency (isolated local branch)
+
+- E07 Restart now replaces the entry URL fragment with replayable upstream context only: E06 is retained, plus E04/E05 when present; E07 and dependent E08 histories are cleared. Reload therefore stays at the fresh E07 opening instead of restoring the pre-restart connector state. No storage, production state, rights, unlocks or story content changed.
+- A new Chromium regression first reproduced the defect (`explore` returned from the stale fragment after Restart), then passed at 568×320 with E06 Lower Garden still visible and localStorage untouched. E07 shell browser acceptance passed at four viewports; the E07→E08 transfer browser flow passed at three viewports. Focused E04/E06/E07 reducer checks passed 13/13.
+- Work is isolated on `codex/e07-restart-reload-20261130`, based on live main `3575c52e41a5a2911d7c0f7fafc097a1b2aacc20`; no remote branch, PR or CI run has been created for this change. PR #393 remains open/Draft at its separately checked head. E07 remains PAPER and production locked.
+
 ## Outstanding blockers and validation
 
 1. **E04 historical/Canon gate:** the selected alpha proposal supports only relative document order. PR #114 remains draft until genuine source authority, chronology and production-script approvals are supplied; do not promote fictional cards to history.
