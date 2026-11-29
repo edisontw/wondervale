@@ -122,8 +122,23 @@ try{
    assert.equal(await page.locator('#hill-world-map [data-marked="true"]').count(),3);
    assert.equal(await page.locator('#e09-return').isVisible(),true);
    await page.locator('#e09-return').click();
+   await page.waitForFunction(()=>document.querySelector('#stage')?.textContent?.includes('finished'));
    await page.locator('#restart').click();
-   assert.equal(await page.locator('#e10-paper').isVisible(),false);
+   assert.match(await page.locator('#stage').innerText(),/opening/);
+   assert.equal(await page.locator('#e08-return').isVisible(),true,
+    'E09 restart keeps the verified E08 viewpoint context');
+   assert.equal(await page.locator('#e10-paper').isVisible(),false,
+    'E09 restart withdraws the dependent E10 handoff');
+   await page.reload();
+   await page.waitForFunction(()=>document.querySelector('#stage')?.textContent?.includes('opening'));
+   assert.equal(await page.locator('#e08-return').isVisible(),true,
+    'E08 remains available after E09 restart and reload');
+   assert.equal(await page.locator('#e10-paper').isVisible(),false,
+    'E10 stays withdrawn after E09 restart and reload');
+   assert.match(await page.locator('#lantern-context').innerText(),/SAME marks looked different/);
+   assert.equal(await page.locator('#scene .evidence-pin').count(),0,
+    'the E09 survey remains reset after reload');
+   assert.deepEqual(await page.evaluate(()=>Object.keys(localStorage)),['paper-transfer-sentinel']);
   }finally{await ctx.close();}
  }
  const direct=await browser.newContext();
