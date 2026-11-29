@@ -42,6 +42,11 @@ try{
 
     await open(5,'e05');
     assert.equal(await e05.locator('#e04-alpha-arrival').isVisible(),true);
+    const storageNotice=await e05.locator('small').filter({hasText:'Keyboard and tap controls are equivalent'}).innerText();
+    assert.match(storageNotice,/replay-checked handoff in this browser/i);
+    assert.match(storageNotice,/not production progress or an official Chronicle/i);
+    assert.doesNotMatch(storageNotice,/No data is stored/i,
+      'the Alpha handoff is disclosed without claiming a production save');
     await completeStation();
     await e05.locator('#e06-paper').click();
     await open(6,'e06');
