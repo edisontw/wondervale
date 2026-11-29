@@ -12,7 +12,8 @@ import {decodeMemoryGardenShortcut,encodeMemoryGardenShortcut} from '../authorin
 import {decodeStationGardenTransfer,encodeStationGardenTransfer} from '../authoring-labs/e05-e06-scene-transfer.mjs';
 import {decodeMemoryStationGardenTransfer,encodeMemoryStationGardenTransfer}
  from '../authoring-labs/e04-e06-scene-transfer.mjs';
-import {ALPHA_HANDOFF_KEY,validateE04AlphaHandoff} from '../season-alpha/e04-e05-handoff.mjs';
+import {ALPHA_HANDOFF_KEY,encodeE04AlphaHandoffRecord,validateE04AlphaHandoff}
+ from '../season-alpha/e04-e05-handoff.mjs';
 import {DRAFT_KEY} from '../engine/s01e04-chronology.mjs';
 import {E02_KEY,E03_KEY} from '../engine/s01e04-handoff.mjs';
 const lantern=decodeMemoryLantern(location.hash);
@@ -214,8 +215,9 @@ document.querySelectorAll('button[data-scene]').forEach(b=>b.addEventListener('c
     linkedE06=freshE06();linkedE07=freshE07();linkedE08=freshE08();gardenReturnHistory=[];
     // A restart must not replay the old earned room on reload of this URL.
     // Keep verified E04 PAPER context, if any, but discard downstream histories.
-    if(arcIncoming||incoming){
-      const cleanHash=linkedE04?encodeMemoryStationGardenTransfer(linkedE04,fresh(),linkedE06):'';
+    const alphaHash=alphaE04Arrival&&encodeE04AlphaHandoffRecord(alphaE04Arrival.record);
+    if(arcIncoming||incoming||alphaHash){
+      const cleanHash=(linkedE04&&encodeMemoryStationGardenTransfer(linkedE04,fresh(),linkedE06))||alphaHash||'';
       history.replaceState(history.state,'',location.pathname+location.search+(cleanHash||''));
     }
   }

@@ -77,6 +77,11 @@ function encodeRecord(record){
     return PREFIX+btoa(binary).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
   }catch{return null;}
 }
+export function encodeE04AlphaHandoffRecord(record){
+  if(!validRecordShape(record))return null;
+  const hash=encodeRecord(record);
+  return hash&&hash.length<=MAX_RECORD_CHARS?hash:null;
+}
 function decodeRecord(hash){
   if(typeof hash!=='string'||!hash.startsWith(PREFIX)||hash.length>MAX_RECORD_CHARS)return null;
   try{
