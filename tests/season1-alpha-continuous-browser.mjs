@@ -328,8 +328,10 @@ try{
     assert.equal(await e11.locator('#e10-return').isVisible(),false,
       'E10 restart withdraws the stale downstream E11 return record');
     const e08Frame=page.locator('iframe[data-frame-key="e08"]');
+    const e09Frame=page.locator('iframe[data-frame-key="e09"]');
     await page.locator('#scene-steps [data-slot="9"]').click();
     const earnedE08Url=await e08Frame.evaluate(element=>element.contentWindow.location.href);
+    const earnedE09Url=await e09Frame.evaluate(element=>element.contentWindow.location.href);
     assert.match(await e08.locator('#e09-callback').innerText(),/Nia: Milo, your revised PAPER questions/);
     const e08DownstreamCounts=await page.evaluate(()=>Object.fromEntries(['e09','e10','e11'].map(key=>[
       key,Number(document.querySelector(`iframe[data-frame-key="${key}"]`).dataset.loadCount)
@@ -348,6 +350,33 @@ try{
     await page.waitForFunction(count=>Number(document.querySelector('iframe[data-frame-key="e08"]').dataset.loadCount)>count,e08LoadAfterRestart);
     assert.match(await e08.locator('#e09-callback').innerText(),/Nia: Milo, your revised PAPER questions/,
       'restoring the previously earned E08 replay recreates the E09 callback before upstream reset');
+    await page.locator('#scene-steps [data-slot="10"]').click();
+    const e09LoadsAfterE08Reset=Number(await e09Frame.getAttribute('data-load-count'));
+    await e09Frame.evaluate((element,earnedUrl)=>{
+      element.contentWindow.location.replace(earnedUrl);
+      element.contentWindow.location.reload();
+    },earnedE09Url);
+    await page.waitForFunction(count=>Number(document.querySelector('iframe[data-frame-key="e09"]').dataset.loadCount)>count,e09LoadsAfterE08Reset);
+    assert.equal(await e09.locator('#e10-paper').isVisible(),true,
+      'restoring the earned E09 replay recreates its child-tested E10 handoff');
+    const e09DownstreamCounts=await page.evaluate(()=>Object.fromEntries(['e10','e11'].map(key=>[
+      key,Number(document.querySelector(`iframe[data-frame-key="${key}"]`).dataset.loadCount)
+    ])));
+    await e09.locator('#restart').click();
+    await page.waitForFunction(counts=>Object.entries(counts).every(([key,count])=>
+      Number(document.querySelector(`iframe[data-frame-key="${key}"]`).dataset.loadCount)>count),e09DownstreamCounts);
+    assert.match(await e09.locator('#stage').innerText(),/opening/,'E09 restart resets its own PAPER survey');
+    assert.equal(await e09.locator('#e08-return').isVisible(),true,
+      'E09 restart retains its upstream E08 context');
+    assert.equal(await e09.locator('#e10-paper').isVisible(),false,
+      'E09 restart withdraws the dependent E10 handoff');
+    const e09LoadsAfterRestart=Number(await e09Frame.getAttribute('data-load-count'));
+    await e09Frame.evaluate(element=>element.contentWindow.location.reload());
+    await page.waitForFunction(count=>Number(document.querySelector('iframe[data-frame-key="e09"]').dataset.loadCount)>count,e09LoadsAfterRestart);
+    assert.match(await e09.locator('#stage').innerText(),/opening/,
+      'the E09 restart entry remains replay-consistent after iframe reload');
+    assert.equal(await e09.locator('#e08-return').isVisible(),true);
+    assert.equal(await e09.locator('#e10-paper').isVisible(),false);
     await page.locator('#scene-steps [data-slot="8"]').click();
     assert.equal(await e07.locator('#e06-world').isVisible(),true,
       'the E06 Lower Garden visualization survives Alpha scene switching');

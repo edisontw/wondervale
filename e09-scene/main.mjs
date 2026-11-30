@@ -57,6 +57,8 @@ function navigate(type){
   replaceRestartEntry();
  }
  render();
+ if(type==='restart'&&window.parent!==window)
+  window.parent.postMessage({type:'wondervale-alpha-e09-restart'},location.origin);
 }
 function button(host,label,action,disabled=false,pressed=false){
   const b=document.createElement('button');b.type='button';b.textContent=label;
