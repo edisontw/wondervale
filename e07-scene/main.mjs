@@ -62,8 +62,12 @@ const groups={'walkthrough-controls':walkRows,'walk-controls':rows.slice(0,7),'t
 for(const [host,items] of Object.entries(groups))for(const [key,label,action] of items){
  const b=document.createElement('button');b.type='button';b.dataset.key=key;b.textContent=label;
  b.addEventListener('click',()=>{state=dispatch(state,action);
- if(action.scene==='nav'&&action.type==='restart')linkedE08=freshE08();
- render();});$(host).append(b);
+  const restarted=action.scene==='nav'&&action.type==='restart';
+  if(restarted)linkedE08=freshE08();
+  render();
+  if(restarted&&window.parent!==window)
+   window.parent.postMessage({type:'wondervale-alpha-e07-restart'},location.origin);
+  });$(host).append(b);
 }
 const names={milo:'Milo',resident:'Traveler',water:'Water'};
 const results=t=>['milo','resident','water'].map(k=>names[k]+': '+(t[k]?(t[k].pass?'PASS':'BLOCKED'):'NOT TESTED')).join(' · ');

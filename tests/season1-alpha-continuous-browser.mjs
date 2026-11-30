@@ -321,6 +321,22 @@ try{
     await alphaPanel.waitFor({state:'hidden'});
     assert.equal(await e11.locator('#e10-return').isVisible(),false,
       'E10 restart withdraws the stale downstream E11 return record');
+    await page.locator('#scene-steps [data-slot="8"]').click();
+    assert.match(await e08.locator('#e09-callback').innerText(),/Nia: Milo, your revised PAPER questions/,
+      'setup: the returned E09 replay is still visible through the downstream E08 scene');
+    const downstreamLoadCounts=await page.evaluate(()=>Object.fromEntries(['e08','e09','e10','e11'].map(key=>[
+      key,Number(document.querySelector(`iframe[data-frame-key="${key}"]`).dataset.loadCount)
+    ])));
+    await e07.locator('[data-key="restart"]').click();
+    await page.waitForFunction(counts=>Object.entries(counts).every(([key,count])=>
+      Number(document.querySelector(`iframe[data-frame-key="${key}"]`).dataset.loadCount)>count),downstreamLoadCounts);
+    assert.match(await e07.locator('#stage').innerText(),/opening/,
+      'E07 restart resets its own PAPER story');
+    assert.match(await e07.locator('#e06-transfer-note').innerText(),/E06 hypothetical PAPER sprout/,
+      'E07 restart preserves the upstream E06 handoff context');
+    await page.locator('#scene-steps [data-slot="9"]').click();
+    assert.doesNotMatch(await e08.locator('#e09-callback').innerText(),/Nia: Milo, your revised PAPER questions/,
+      'E07 restart withdraws stale downstream E09 replay in the Alpha shell');
     const alphaKeys=await page.evaluate(()=>Object.keys(localStorage).sort());
     assert.deepEqual(alphaKeys,[
       'wondervale-alpha-s01e04-e05-replay-v1','wondervale-progress-v1',

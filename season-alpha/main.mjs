@@ -202,13 +202,20 @@ function show(index,entryUrl=null){
 $('previous-scene').addEventListener('click',()=>show(current-1));
 $('next-scene').addEventListener('click',()=>show(current+1));
 window.addEventListener('storage',refreshAlphaChronicle);
+const restartBoundaries=new Map([
+  ['wondervale-alpha-e07-restart',{frameKey:'e07',slot:8}],
+  ['wondervale-alpha-e10-restart',{frameKey:'e10',slot:11}]
+]);
 window.addEventListener('message',event=>{
-  if(event.origin!==location.origin||event.data?.type!=='wondervale-alpha-e10-restart')return;
-  const frame=frames.get('e10');
-  const scene=scenes.find(item=>item.frameKey==='e11');
-  if(!frame||event.source!==frame.contentWindow||!scene)return;
-  const downstream=frames.get('e11');
-  if(downstream)loadEntry(downstream,entryUrlFor(scene));
+  const boundary=restartBoundaries.get(event.data?.type);
+  if(event.origin!==location.origin||!boundary)return;
+  const source=frames.get(boundary.frameKey);
+  if(!source||event.source!==source.contentWindow)return;
+  for(const scene of scenes){
+    if(scene.slot<=boundary.slot)continue;
+    const downstream=frames.get(scene.frameKey);
+    if(downstream)loadEntry(downstream,entryUrlFor(scene));
+  }
   refreshAlphaChronicle();
 });
 show(0);
