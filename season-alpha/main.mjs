@@ -204,6 +204,7 @@ $('next-scene').addEventListener('click',()=>show(current+1));
 window.addEventListener('storage',refreshAlphaChronicle);
 const restartBoundaries=new Map([
   ['wondervale-alpha-e07-restart',{frameKey:'e07',slot:8}],
+  ['wondervale-alpha-e08-restart',{frameKey:'e08',slot:9}],
   ['wondervale-alpha-e10-restart',{frameKey:'e10',slot:11}]
 ]);
 window.addEventListener('message',event=>{

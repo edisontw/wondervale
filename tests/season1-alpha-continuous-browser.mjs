@@ -327,6 +327,27 @@ try{
     await alphaPanel.waitFor({state:'hidden'});
     assert.equal(await e11.locator('#e10-return').isVisible(),false,
       'E10 restart withdraws the stale downstream E11 return record');
+    const e08Frame=page.locator('iframe[data-frame-key="e08"]');
+    await page.locator('#scene-steps [data-slot="9"]').click();
+    const earnedE08Url=await e08Frame.evaluate(element=>element.contentWindow.location.href);
+    assert.match(await e08.locator('#e09-callback').innerText(),/Nia: Milo, your revised PAPER questions/);
+    const e08DownstreamCounts=await page.evaluate(()=>Object.fromEntries(['e09','e10','e11'].map(key=>[
+      key,Number(document.querySelector(`iframe[data-frame-key="${key}"]`).dataset.loadCount)
+    ])));
+    await e08.locator('[data-key="restart"]').click();
+    await page.waitForFunction(counts=>Object.entries(counts).every(([key,count])=>
+      Number(document.querySelector(`iframe[data-frame-key="${key}"]`).dataset.loadCount)>count),e08DownstreamCounts);
+    assert.match(await e08.locator('#stage').innerText(),/opening/,'E08 restart resets its own PAPER story');
+    assert.doesNotMatch(await e08.locator('#e09-callback').innerText(),/Nia: Milo, your revised PAPER questions/,
+      'E08 restart clears its own returned E09 context');
+    const e08LoadAfterRestart=Number(await e08Frame.getAttribute('data-load-count'));
+    await e08Frame.evaluate((element,earnedUrl)=>{
+      element.contentWindow.location.replace(earnedUrl);
+      element.contentWindow.location.reload();
+    },earnedE08Url);
+    await page.waitForFunction(count=>Number(document.querySelector('iframe[data-frame-key="e08"]').dataset.loadCount)>count,e08LoadAfterRestart);
+    assert.match(await e08.locator('#e09-callback').innerText(),/Nia: Milo, your revised PAPER questions/,
+      'restoring the previously earned E08 replay recreates the E09 callback before upstream reset');
     await page.locator('#scene-steps [data-slot="8"]').click();
     assert.equal(await e07.locator('#e06-world').isVisible(),true,
       'the E06 Lower Garden visualization survives Alpha scene switching');

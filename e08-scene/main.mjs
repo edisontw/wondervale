@@ -50,7 +50,18 @@ const groups={'walk-controls':rows.slice(0,4),'inspect-controls':rows.slice(4,9)
  'trace-controls':rows.slice(14,17),'nav-controls':rows.slice(17)};
 for(const [host,items] of Object.entries(groups))for(const [key,label,action] of items){
  const b=document.createElement('button');b.type='button';b.dataset.key=key;b.textContent=label;
- b.addEventListener('click',()=>{if(key==='undo'){const previous=rewind(state);if(previous){state=previous;linkedE09=null;selectedHillQuestion=null;approach={layout:'first',view:'first',pins:[]};shadow=freshShadow();}render();return;}if(action.scene==='nav'&&action.type==='restart'){linkedE09=null;selectedHillQuestion=null;approach={layout:'first',view:'first',pins:[]};shadow=freshShadow();}state=dispatch(state,action);render();});$(host).append(b);
+ b.addEventListener('click',()=>{
+  if(key==='undo'){
+   const previous=rewind(state);
+   if(previous){state=previous;linkedE09=null;selectedHillQuestion=null;approach={layout:'first',view:'first',pins:[]};shadow=freshShadow();}
+   render();return;
+  }
+  const restarted=action.scene==='nav'&&action.type==='restart';
+  if(restarted){linkedE09=null;selectedHillQuestion=null;approach={layout:'first',view:'first',pins:[]};shadow=freshShadow();}
+  state=dispatch(state,action);render();
+  if(restarted&&window.parent!==window)
+   window.parent.postMessage({type:'wondervale-alpha-e08-restart'},location.origin);
+ });$(host).append(b);
 }
 // The visible viewpoint targets share the existing strict story action; no teleport or parallel state.
 for(const button of document.querySelectorAll('button[data-anchor]')){
