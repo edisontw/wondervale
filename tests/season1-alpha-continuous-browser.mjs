@@ -87,10 +87,16 @@ try{
     assert.equal(await e06.locator('#lower-scene').isVisible(),true);
     await e06.locator('#e07-transfer').click();
     await open(8,'e07');
-    assert.match(await frame('e07').locator('#e06-transfer-note').innerText(),/PAPER sprout|Garden/);
+    const e07=frame('e07');
+    assert.match(await e07.locator('#e06-transfer-note').innerText(),/PAPER sprout|Garden/);
+    await e07.locator('#e06-world').waitFor({state:'visible'});
+    assert.equal(await e07.locator('#e06-world').getAttribute('data-view'),'now');
+    assert.match(await e07.locator('.world .place').nth(0).innerText(),/Current Garden[\s\S]*Healthy NOW; not moved/);
+    assert.equal(await e07.locator('#e06-garden-tiles [data-site="raised-pocket"]').getAttribute('data-marker'),'true',
+      'the Alpha E06 handoff visibly places the replay-earned PAPER marker in the Lower Garden');
+    assert.match(await e07.locator('#e06-garden-water').innerText(),/GENTLE.*hypothetical PAPER sprout/);
 
     // E07's observed path/water conflicts motivate its own E08 connector revisit.
-    const e07=frame('e07');
     for(const key of ['start','walk-shared','inspect-shared','walk-channel','inspect-channel',
       'walk-workbench','test-milo','test-resident','test-water','place-water','test-milo',
       'test-resident','test-water','place-upper','test-water','test-milo','test-resident','compare',
@@ -322,6 +328,9 @@ try{
     assert.equal(await e11.locator('#e10-return').isVisible(),false,
       'E10 restart withdraws the stale downstream E11 return record');
     await page.locator('#scene-steps [data-slot="8"]').click();
+    assert.equal(await e07.locator('#e06-world').isVisible(),true,
+      'the E06 Lower Garden visualization survives Alpha scene switching');
+    assert.equal(await e07.locator('#e06-garden-tiles [data-site="raised-pocket"]').getAttribute('data-marker'),'true');
     assert.match(await e08.locator('#e09-callback').innerText(),/Nia: Milo, your revised PAPER questions/,
       'setup: the returned E09 replay is still visible through the downstream E08 scene');
     const downstreamLoadCounts=await page.evaluate(()=>Object.fromEntries(['e08','e09','e10','e11'].map(key=>[
@@ -334,6 +343,10 @@ try{
       'E07 restart resets its own PAPER story');
     assert.match(await e07.locator('#e06-transfer-note').innerText(),/E06 hypothetical PAPER sprout/,
       'E07 restart preserves the upstream E06 handoff context');
+    assert.equal(await e07.locator('#e06-world').isVisible(),true,
+      'E07 restart preserves the replay-derived E06 garden world visualization');
+    assert.match(await e07.locator('.world .place').nth(0).innerText(),/Current Garden[\s\S]*Healthy NOW; not moved/);
+    assert.equal(await e07.locator('#e06-garden-tiles [data-site="raised-pocket"]').getAttribute('data-marker'),'true');
     await page.locator('#scene-steps [data-slot="9"]').click();
     assert.doesNotMatch(await e08.locator('#e09-callback').innerText(),/Nia: Milo, your revised PAPER questions/,
       'E07 restart withdraws stale downstream E09 replay in the Alpha shell');
