@@ -643,6 +643,6 @@ $('ground-provenance-reset').addEventListener('click',()=>{
 });
 for(const [id,role] of [['recheck-reader','quiet_reader'],['recheck-group','activity_group']])
  $(id).addEventListener('click',()=>{recheckRole=role;recheckSlot=null;renderE11NeedRecheck();});
-$('restart').addEventListener('click',()=>{recheckRole=null;recheckSlot=null;useTrial=freshUseTrial();groundTrial=freshGroundTrial();state=fresh();linkedE11=null;linkedMarkerTrial=null;clueTrial=freshTrial();questionTrial=freshQuestion();screen='courtyard';comparisonLayer='now';render();});
+$('restart').addEventListener('click',()=>{recheckRole=null;recheckSlot=null;useTrial=freshUseTrial();groundTrial=freshGroundTrial();state=fresh();linkedE11=null;linkedMarkerTrial=null;clueTrial=freshTrial();questionTrial=freshQuestion();screen='courtyard';comparisonLayer='now';render();if(window.parent!==window)window.parent.postMessage({type:'wondervale-alpha-e10-restart'},location.origin);});
 render();
 </script></main></body></html>

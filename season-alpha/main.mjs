@@ -202,4 +202,13 @@ function show(index,entryUrl=null){
 $('previous-scene').addEventListener('click',()=>show(current-1));
 $('next-scene').addEventListener('click',()=>show(current+1));
 window.addEventListener('storage',refreshAlphaChronicle);
+window.addEventListener('message',event=>{
+  if(event.origin!==location.origin||event.data?.type!=='wondervale-alpha-e10-restart')return;
+  const frame=frames.get('e10');
+  const scene=scenes.find(item=>item.frameKey==='e11');
+  if(!frame||event.source!==frame.contentWindow||!scene)return;
+  const downstream=frames.get('e11');
+  if(downstream)loadEntry(downstream,entryUrlFor(scene));
+  refreshAlphaChronicle();
+});
 show(0);

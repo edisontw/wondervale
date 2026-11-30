@@ -290,6 +290,7 @@ try{
     await alphaPanel.waitFor({state:'visible'});
     assert.deepEqual(await page.locator('#alpha-chronicle-entries li').allInnerTexts(),alphaEntries,
       'revisiting the still-live E11 document restores the reducer-derived Chronicle');
+    const earnedE11Url=await finaleFrame.evaluate(element=>element.contentWindow.location.href);
     await e11.locator('#restart').click();
     await alphaPanel.waitFor({state:'hidden'});
     assert.equal(await e11.locator('#e10-return').isVisible(),true,
@@ -302,6 +303,24 @@ try{
         link&&!link.hidden?new URL(link.href).hash:null)===null;
     });
     assert.equal(resetGate,true,'reset reducer history withdraws the parent Chronicle');
+    const e11LoadsBeforeReplayRestore=Number(await page.locator('iframe[data-frame-key="e11"]').getAttribute('data-load-count'));
+    await finaleFrame.evaluate((element,earnedUrl)=>{
+      const child=element.contentWindow;
+      child.location.replace(earnedUrl);
+      child.location.reload();
+    },earnedE11Url);
+    await page.waitForFunction(count=>Number(document.querySelector('iframe[data-frame-key="e11"]').dataset.loadCount)>count,e11LoadsBeforeReplayRestore);
+    await alphaPanel.waitFor({state:'visible'});
+    await e11.locator('#e10-return').click();
+    await open(11,'e10');
+    const returnedE10=frame('e10');
+    const e11LoadsBeforeE10Reset=Number(await page.locator('iframe[data-frame-key="e11"]').getAttribute('data-load-count'));
+    await returnedE10.locator('#restart').click();
+    await page.waitForFunction(count=>Number(document.querySelector('iframe[data-frame-key="e11"]').dataset.loadCount)>count,e11LoadsBeforeE10Reset);
+    await page.locator('#scene-steps [data-slot="12"]').click();
+    await alphaPanel.waitFor({state:'hidden'});
+    assert.equal(await e11.locator('#e10-return').isVisible(),false,
+      'E10 restart withdraws the stale downstream E11 return record');
     const alphaKeys=await page.evaluate(()=>Object.keys(localStorage).sort());
     assert.deepEqual(alphaKeys,[
       'wondervale-alpha-s01e04-e05-replay-v1','wondervale-progress-v1',
