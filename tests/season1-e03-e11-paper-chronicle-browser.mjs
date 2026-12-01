@@ -59,6 +59,55 @@ try{
    assert.equal(await page.locator('#garden-revisit').isVisible(),false,
     'upstream reset cannot preserve a fabricated lower sprout');
    assert.equal(await page.locator('#paper-chronicle li').count(),1);
+
+   // A complete replayed E04-E10 chain carries E11 FIRST/NOW through E11→E10→E11 and reload.
+   await page.goto(base+'/e11-scene/'+fragment);
+   await page.reload(); // Reinitialize the scene after the preceding fragment-only navigation.
+   await page.waitForFunction(()=>document.querySelectorAll('#paper-chronicle li').length===9);
+   await page.getByRole('button',{name:'Begin the PAPER trial'}).click();
+   await page.getByRole('button',{name:'Place access strip (two middle cells)'}).click();
+   await page.getByRole('button',{name:'Place quiet seat'}).click();
+   await page.getByRole('button',{name:'Cell 0,1'}).click();
+   await page.getByRole('button',{name:'Place activity area'}).click();
+   await page.getByRole('button',{name:'Cell 0,2'}).click();
+   await page.getByRole('button',{name:'Test Quiet reader'}).click();
+   await page.getByRole('button',{name:'Test Activity group'}).click();
+   await page.getByRole('button',{name:'Save tested trial'}).click();
+   await page.getByRole('button',{name:'Place activity area'}).click();
+   await page.getByRole('button',{name:'Cell 2,1'}).click();
+   await page.getByRole('button',{name:'Test Quiet reader'}).click();
+   await page.getByRole('button',{name:'Test Activity group'}).click();
+   await page.getByRole('button',{name:'Save tested trial'}).click();
+   await page.getByRole('button',{name:'Compare FIRST and NOW'}).click();
+   const chronicleEntry=()=>page.locator('#paper-chronicle li').last().innerText();
+   const assertReplayAligned=async()=>{
+    assert.match(await page.locator('#comparison').innerText(),/FIRST trial-1 → NOW trial-2/);
+    assert.match(await page.locator('#story-line').innerText(),/FIRST and NOW are different/,
+     'companion response follows the replayed comparison');
+    assert.match(await chronicleEntry(),/FIRST trial-1: quiet reader RETRY, activity group PASS/);
+    assert.match(await chronicleEntry(),/NOW trial-2: quiet reader PASS, activity group PASS/);
+    assert.match(await chronicleEntry(),/comparison recorded/);
+   };
+   await assertReplayAligned();
+   await page.locator('#e10-return').click();
+   await page.waitForFunction(()=>document.querySelector('#e11-paper')?.hidden===false);
+   await page.locator('#e11-paper').click();
+   await page.waitForFunction(()=>document.querySelector('#comparison')?.textContent?.includes('trial-1 → NOW trial-2'));
+   await assertReplayAligned();
+   await page.reload();
+   await page.waitForFunction(()=>document.querySelector('#comparison')?.textContent?.includes('trial-1 → NOW trial-2'));
+   await assertReplayAligned();
+   await page.getByRole('button',{name:'Restart fictional lab'}).click();
+   assert.match(await chronicleEntry(),/No child-tested FIRST\/NOW comparison yet/,
+    'restart removes the E11 comparison from the replay-derived Alpha Chronicle');
+   assert.match(await page.locator('#story-line').innerText(),/Two people need this space/);
+   await page.reload();
+   await page.waitForFunction(()=>document.querySelector('#paper-chronicle li:last-child')?.textContent?.includes('No child-tested FIRST/NOW comparison yet'));
+   assert.match(await chronicleEntry(),/No child-tested FIRST\/NOW comparison yet/,
+    'Alpha Chronicle remains aligned with reset E11 replay after reload');
+   assert.match(await page.locator('#story-line').innerText(),/Two people need this space/,
+    'companion response remains aligned with reset E11 replay after reload');
+
    await page.goto(base+'/e11-scene/');
    await page.reload();
    assert.equal(await page.locator('#garden-revisit').isVisible(),false,
