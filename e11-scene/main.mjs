@@ -92,6 +92,37 @@ function clearPlan(){selectedUnknown=null;draftChecks={};planFeedback='';}
 function clearReflection(){reflectionChoices={};reflectionFocus=null;followUpQuestion=null;followUpAction=null;followUpStop=null;}
 const adjacent=(a,b)=>{const [r,c]=a.split(',').map(Number),[s,d]=b.split(',').map(Number);return Math.abs(r-s)+Math.abs(c-d)===1;};
 const validCell=x=>/^[0-2],[0-3]$/.test(x)&&!BOUNDARY.includes(x);
+let keyboardFocusRequest=null;
+document.addEventListener('click',event=>{
+ if(event.detail!==0)return;
+ const source=event.target instanceof Element?event.target.closest('button'):null;
+ if(!source)return;
+ const container=source.parentElement;
+ const siblings=[...(container?.querySelectorAll('button')||[])];
+ const all=[...document.querySelectorAll('button')];
+ const request={source,container,containerId:container?.id||'',
+  key:source.dataset.focusKey||source.id||source.getAttribute('aria-label')||source.textContent.trim(),
+  siblingIndex:siblings.indexOf(source),globalIndex:all.indexOf(source)};
+ keyboardFocusRequest=request;
+ setTimeout(()=>{if(keyboardFocusRequest===request)keyboardFocusRequest=null;},0);
+},true);
+function restoreKeyboardFocus(){
+ const request=keyboardFocusRequest;keyboardFocusRequest=null;
+ if(!request)return;
+ const enabled=button=>!button.disabled&&button.getClientRects().length>0;
+ const keyOf=button=>button.dataset.focusKey||button.id||
+  button.getAttribute('aria-label')||button.textContent.trim();
+ const container=request.container.isConnected?request.container:
+  (request.containerId?$(request.containerId):null);
+ const local=[...(container?.querySelectorAll('button')||[])];
+ const same=local.find(button=>keyOf(button)===request.key);
+ const localNext=local.slice(Math.max(0,request.siblingIndex+1)).find(enabled)||
+  local.find(enabled);
+ const global=[...document.querySelectorAll('button')];
+ const globalNext=global.slice(Math.max(0,request.globalIndex+1)).find(enabled)||
+  global.find(enabled);
+ (same&&enabled(same)?same:localNext||globalNext)?.focus();
+}
 function clearDependentPaperViews(){
  needsRetestHistory=[];
  returnSteps=[];tableRetestHistory=[];crossingRetestHistory=[];clearReflection();markerTrial=freshFutureMarker();
@@ -107,6 +138,7 @@ function undoModelAction(){
 }
 function button(host,name,handler,disabled=false,pressed=false){
  const b=document.createElement('button');b.type='button';b.textContent=name;b.disabled=disabled;
+ b.dataset.focusKey=name;
  if(pressed)b.setAttribute('aria-pressed','true');
  b.addEventListener('click',handler);host.append(b);return b;
 }
@@ -125,6 +157,7 @@ function board(){
   const quiet=state.layout.quiet.includes(cell),activity=state.layout.activity.includes(cell);
   const access=state.layout.access.includes(cell),milo=state.position===cell;
   const b=document.createElement('button');b.type='button';b.className='cell';
+  b.dataset.focusKey='Cell '+cell;
   if(blocked)b.classList.add('boundary');
   if(quiet)b.classList.add('quiet');if(activity)b.classList.add('activity');
   if(access)b.classList.add('access');if(milo)b.classList.add('milo');
@@ -941,6 +974,7 @@ function render(){
  $('story-line').textContent=paperE11Story(state);
  $('undo-paper').disabled=!state.history.length;
  controls();board();tests();comparison();map();drawPaperLoop();review();worldRevisit();visitorWalk();returnRoute();reflection();
+ restoreKeyboardFocus();
 }
 $('access').addEventListener('click',()=>act({type:'place',tokenId:'access',cells:['1,1','1,2']}));
 $('lift-quiet').addEventListener('click',()=>act({type:'lift',tokenId:'quiet'}));

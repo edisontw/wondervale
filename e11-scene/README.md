@@ -3,7 +3,7 @@ Serve the repository root and open `/e11-scene/`. This is an **authoring-only, n
 
 All grid cells, user needs, town links and earlier labels are **fictional fixtures**. The unnamed place and North Hill remain closed. No historical source/date, actual accessibility/permission, construction, canonical Chronicle, Common reveal, official Season 1 completion, persistent storage, approved portrait, recorded audio or MN4 deployment. E01–E03 and accepted art remain untouched.
 
-Run `node --test tests/s01e11-authoring-prototype.test.mjs tests/season1-e11-scene-shell.test.mjs`. With the repository served on port 4173 and Playwright Chromium installed, run `node tests/season1-e11-scene-shell-browser.mjs`. Four viewports, keyboard, failed/revised user trial, loop retry, read-only E10 callback, reset/reload, storage and geometry are covered by the dedicated workflow.
+Run `node --test tests/s01e11-authoring-prototype.test.mjs tests/season1-e11-scene-shell.test.mjs`. With the repository served on port 4173 and Playwright Chromium installed, run `node tests/season1-e11-scene-shell-browser.mjs`. Four viewports, keyboard focus continuity across board/control rerenders, failed/revised user trial, loop retry, read-only E10 callback, reset/reload, storage and geometry are covered by the dedicated workflow.
 
 ## Replay-verified earlier-world echoes (PAPER only)
 
