@@ -202,6 +202,8 @@ try{
     ],'E11 shows the replay-validated Season 1 Alpha Chronicle across the played scenes');
     assert.match(await e11.locator('#chronicle').innerText(),/canonical events: 0; unlocks: 0/);
     assert.match(alphaEntries.at(-1),/layout cells placed: 4; model review: recorded/);
+    assert.match(alphaEntries.at(-1),
+      /FIRST trial-1: quiet reader RETRY, activity group PASS; NOW trial-2: quiet reader PASS, activity group PASS; comparison recorded/);
     const chronicleLayout=await alphaPanel.evaluate(element=>{
       const panel=element.getBoundingClientRect();
       const entries=[...element.querySelectorAll('li')].map(item=>({
