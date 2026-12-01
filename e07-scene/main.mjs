@@ -84,7 +84,10 @@ const placementTargets=new Map([
  ['2,5',{value:'lower-offset',symbol:'↓',label:'Try the longer lower detour, then test all three uses.'}]
 ]);
 function draw(layout,snapshot){
- const root=$('board');root.replaceChildren();const C=new Set(layout.footprint),P=new Set(layout.traces.resident.path),W=new Set(layout.traces.water.path);
+ const root=$('board');
+ const focusedCell=root.contains(document.activeElement)&&document.activeElement.matches('button[data-placement-target]')
+  ?document.activeElement.dataset.cell:null;
+ root.replaceChildren();const C=new Set(layout.footprint),P=new Set(layout.traces.resident.path),W=new Set(layout.traces.water.path);
  let conflicts=0,activeTargets=0;
  for(let y=0;y<7;y++)for(let x=0;x<8;x++){
   const id=x+','+y,c=C.has(id),p=P.has(id),w=W.has(id),target=placementTargets.get(id),
@@ -103,6 +106,13 @@ function draw(layout,snapshot){
  }
  root.setAttribute('aria-label','Synthetic connector board. Current layout '+layout.layout+
   '; '+conflicts+' overlap cells; '+activeTargets+' direct snap targets are available.');
+ if(focusedCell){
+  const targets=[...root.querySelectorAll('button[data-placement-target]')];
+  const cellIndex=cell=>{const [x,y]=cell.split(',').map(Number);return y*8+x;};
+  const currentIndex=cellIndex(focusedCell);
+  (targets.find(target=>target.dataset.cell===focusedCell)||
+   targets.find(target=>cellIndex(target.dataset.cell)>currentIndex)||targets[0]||root).focus();
+ }
 }
 function drawGardenWorld(){
  const paper=gardenCareWorld(linkedE06),panel=$('e06-world');
