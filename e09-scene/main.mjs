@@ -49,6 +49,12 @@ actor.className='milo';actor.textContent='Milo';actor.setAttribute('aria-hidden'
 const adjacent=(a,b)=>SAFE_EDGES.some(e=>(e.a===a&&e.b===b)||(e.b===a&&e.a===b));
 const required=['boundary_sign','disturbed_ground','runoff_marks','distant_symbol'];
 function act(action){state=dispatch(state,wrap(action));render();}
+function focusNextSafeAnchor(fromAnchor){
+ const anchors=[...document.querySelectorAll('button.anchor[data-anchor]')];
+ const index=anchors.findIndex(button=>button.dataset.anchor===fromAnchor);
+ const ordered=index<0?anchors:[...anchors.slice(index+1),...anchors.slice(0,index+1)];
+ ordered.find(button=>!button.disabled)?.focus();
+}
 function navigate(type){
  state=dispatch(state,nav(type));
  if(type==='restart'){
@@ -65,7 +71,10 @@ function button(host,label,action,disabled=false,pressed=false){
   b.disabled=disabled||!can(state,wrap(action));
   b.dataset.key=action.type+(action.to?'-'+action.to:action.clueId?'-'+action.clueId:action.edgeId?'-'+action.edgeId:action.hypothesisId?'-'+action.hypothesisId:'');
   if(pressed)b.setAttribute('aria-pressed','true');
-  b.addEventListener('click',()=>act(action));host.append(b);return b;
+  b.addEventListener('click',event=>{
+   act(action);
+   if(event.detail===0&&action.type==='walk')focusNextSafeAnchor(action.to);
+  });host.append(b);return b;
 }
 function edgeLine(host,a,b,classes,gapLabel=null){
   const w=host.clientWidth,h=host.clientHeight;
@@ -107,10 +116,14 @@ function world(){const s=story(),v=view(state);
   for(const id of NODES){
     const b=document.createElement('button');b.type='button';
     b.className='anchor'+(s.position===id?' active':'');
+    b.dataset.anchor=id;
     b.textContent=names[id];b.setAttribute('aria-label','Walk Milo to '+names[id]);
     b.disabled=!can(state,wrap({type:'walk',to:id}));
     b.style.left=coords[id][0]+'%';b.style.top=coords[id][1]+'%';
-    b.addEventListener('click',()=>act({type:'walk',to:id}));host.append(b);
+    b.addEventListener('click',event=>{
+      act({type:'walk',to:id});
+      if(event.detail===0)focusNextSafeAnchor(id);
+    });host.append(b);
   }
   const mark=fieldPlan.anchor&&placeQuestion(linkedE07,linkedE08,state,fieldPlan.question,fieldPlan.anchor);
   if(mark?.ok){

@@ -6,7 +6,7 @@ Milo walks only the five declared synthetic lower survey anchors, inspects the C
 
 After Milo completes the survey, a **BEFORE (blank fictional sketch) / NOW (Milo's earned notes)** child-controlled comparison makes the inspected sign, ground, water and distant mark visible as model pins and highlights only actually walked/marked edges. The closed upper edge stays closed in both views. Comparison state is replay-verified, survives the E08 read-only callback and can be reset without touching upstream scenes. BEFORE is explicitly not a historical earlier state; no access or source is asserted.
 
-Uses the existing strict E09 authoring story and graph with an additional strict in-memory wrapper, exact command shapes, replay/anti-forgery, guarded callback and cap-safe restart. The browser supports keyboard, four layouts, reduced motion and 44px controls. No recorded voice, storage, telemetry or precise dragging.
+Uses the existing strict E09 authoring story and graph with an additional strict in-memory wrapper, exact command shapes, replay/anti-forgery, guarded callback and cap-safe restart. After a keyboard walk, focus advances to the next reachable safe map anchor, keeping movement available when the re-render replaces the active button. The browser supports keyboard, four layouts, reduced motion and 44px controls. No recorded voice, storage, telemetry or precise dragging.
 
 **Not production:** no canonical E08 completion, actual terrain/public access, closure cause/date, genuine source card, real safe overlook, approved painterly art, E10 unlock, Chronicle event, Common reveal, MN4 release or family acceptance. Upper North Hill stays CLOSED. This directory is excluded from production packaging.
 
