@@ -11,7 +11,7 @@ import {view as view09} from '../e09-scene/scene-model.mjs';
 import {view as view10} from './unnamed-story-model.mjs';
 import {projection as view11} from '../engine/s01e11-authoring-prototype.mjs';
 
-function firstNowSummary(projection){
+export function firstNowSummary(projection){
  const trials=projection.trials;
  if(!trials.length)return 'No child-tested FIRST/NOW comparison yet';
  const firstId=projection.comparison?.first;

@@ -10,7 +10,7 @@ Verification: run Node tests/season1-e07-scene-shell.test.mjs and existing E07 t
 
 ## Direct spatial placement (2026-11-24)
 
-The 8×7 synthetic board now offers four tap-to-snap targets after the first three-user test: P× and W× move the connector off the corresponding overlap; ↑ and ↓ try the upper and lower detours. Each target calls the same existing `place` action and `can`/strict-replay path as the named controls. The named buttons remain available for keyboard use; no drag, new progress flag or production state was added.
+The 8×7 synthetic board now offers four tap-to-snap targets after the first three-user test: P× and W× move the connector off the corresponding overlap; ↑ and ↓ try the upper and lower detours. Each target calls the same existing `place` action and `can`/strict-replay path as the named controls. After an accepted keyboard placement re-renders the board, focus advances to the next legal target in reading order (or stays on the same cell if it remains available); keyboard play can continue without tabbing back into the board. No drag, new progress flag or production state was added.
 
 Local evidence: the E07 Node regression set passed 38 tests; the E07 scene-shell Chromium flow passed at 1366×900, 568×320, 667×375 and 390×844, including mouse placement, keyboard activation, conflict retest, revisits and restart. [390×844 browser capture](../docs/evidence/e07-spatial-placement/e07-spatial-placement-390x844.png) shows the synthetic board after baseline tests; it is not production art or real-site evidence.
 

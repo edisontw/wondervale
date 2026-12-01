@@ -3,6 +3,7 @@
 import {validateE04AlphaHandoff} from './e04-e05-handoff.mjs';
 import {decodeStationGardenTransfer} from '../authoring-labs/e05-e06-scene-transfer.mjs';
 import {decodeLoopTransfer} from '../authoring-labs/e10-e11-scene-transfer.mjs';
+import {firstNowSummary} from '../authoring-labs/e03-e11-paper-chronicle.mjs';
 import {view as view05} from '../e05-scene/scene-model.mjs';
 import {view as view06} from '../e06-scene/scene-model.mjs';
 import {view as view07} from '../e07-scene/scene-model.mjs';
@@ -77,7 +78,8 @@ export function buildAlphaChronicle(storage,e05E06Record,e10E11Hash){
       {scene:'E08',text:'Lower model lamp/viewpoint trial '+(e.lowerLightsPaperOn?'compared':'still in progress')+'; real lighting NOT approved.'},
       {scene:'E09',text:'Lower PAPER survey '+(f.story.provisionalFinished?'checked':'still in progress')+'; upper North Hill remains CLOSED.'},
       {scene:'E10',text:'Fictional traces and two SIMULATED needs compared; FIRST/NOW model revised.'},
-      {scene:'E11',text:'Reversible PAPER layout cells placed: '+placed+'; model review: recorded. Shared place remains CLOSED.'}
+      {scene:'E11',text:'Reversible PAPER layout cells placed: '+placed+'; model review: recorded; '+
+        firstNowSummary(h)+'. Shared place remains CLOSED.'}
     ]
   };
 }

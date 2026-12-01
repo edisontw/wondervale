@@ -100,6 +100,8 @@ test('Alpha Chronicle gets E11 review and placed cells only from the replayed re
   const ledger=buildAlphaChronicle(inputs.storage,inputs.station,currentLoop(inputs));
   assert.ok(ledger);
   assert.match(ledger.entries.at(-1).text,/layout cells placed: 4; model review: recorded/);
+  assert.match(ledger.entries.at(-1).text,
+    /FIRST trial-1: quiet reader RETRY, activity group PASS; NOW trial-2: quiet reader PASS, activity group PASS; comparison recorded/);
   assert.equal(ledger.officialChronicle,false);
   assert.deepEqual(ledger.canonicalEvents,[]);
   assert.deepEqual(ledger.unlocks,[]);
