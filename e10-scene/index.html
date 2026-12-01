@@ -207,6 +207,29 @@ const linkedHillWorld=hillWorld(linkedE09);
 const linkedClueSource=clueSource(linkedE08,linkedE09);
 const linkedQuestionSource=questionSource(linkedE07,linkedE08,linkedE09);
 const linkedGroundSource=groundSource(linkedE09);
+let keyboardWalkFocusRequest=null;
+document.addEventListener('click',event=>{
+ if(event.detail!==0)return;
+ const source=event.target instanceof Element?
+  event.target.closest('button[data-anchor],button[data-action="walk"]'):null;
+ if(!source)return;
+ const direct=source.matches('button[data-anchor]');
+ const selector=direct?'button[data-anchor]':'button[data-action="walk"]';
+ const choices=[...document.querySelectorAll(selector)];
+ const request={selector,key:direct?source.dataset.anchor:source.dataset.value,
+  index:choices.indexOf(source),direct};
+ keyboardWalkFocusRequest=request;
+ setTimeout(()=>{if(keyboardWalkFocusRequest===request)keyboardWalkFocusRequest=null;},0);
+},true);
+function restoreKeyboardWalkFocus(){
+ const request=keyboardWalkFocusRequest;keyboardWalkFocusRequest=null;
+ if(!request)return;
+ const enabled=button=>!button.disabled&&button.getClientRects().length>0;
+ const choices=[...document.querySelectorAll(request.selector)];
+ const same=choices.find(button=>(request.direct?button.dataset.anchor:button.dataset.value)===request.key);
+ const next=choices.slice(Math.max(0,request.index+1)).find(enabled)||choices.find(enabled);
+ (same&&enabled(same)?same:next)?.focus();
+}
 let groundTrial=freshGroundTrial();
 let useTrial=loop?.useTrial||freshUseTrial();
 let questionTrial=loop?.questionTrial||freshQuestion();
@@ -580,6 +603,7 @@ function render(){
  renderGround();
  renderUseStage();
  for(const b of document.querySelectorAll('button[data-action]'))b.disabled=!can(state,action(b));
+ restoreKeyboardWalkFocus();
 }
 document.addEventListener('click',e=>{
  const b=e.target.closest('button[data-action]');if(!b)return;
