@@ -164,6 +164,10 @@ try{
     await e10.locator('#e11-paper').click();
     await open(12,'e11');
     const e11=frame('e11');
+    const alphaParentSkip=e11.locator('#alpha-parent-nav-skip');
+    assert.equal(await alphaParentSkip.count(),1,'the E11 Alpha wrapper adds a parent-navigation skip');
+    assert.equal(await alphaParentSkip.evaluate(el=>el===document.activeElement),false,
+      'the skip does not take focus when the child E11 scene opens');
     assert.match(await e11.locator('#e10-linked-context').innerText(),/observed 2 fictional traces/);
     assert.match(await e11.locator('#e10-linked-notes').innerText(),/SIMULATED NEEDS/);
     assert.match(await e11.locator('#loop-status').innerText(),/Historic hill remains CLOSED/);
@@ -192,9 +196,15 @@ try{
       await e11.getByRole('button',{name:link,exact:true}).click();
     await e11.getByRole('button',{name:'Check the current loop',exact:true}).click();
     assert.match(await e11.locator('#loop-status').innerText(),/YES — FICTIONAL ONLY/);
-    await e11.getByRole('button',{name:'Review NONCANONICAL finale',exact:true}).click();
+    const reviewFinale=e11.getByRole('button',{name:'Review NONCANONICAL finale',exact:true});
+    await reviewFinale.focus();
+    await page.keyboard.press('Enter');
     const alphaPanel=page.locator('[aria-label="Read-only Season 1 Alpha Chronicle"]');
     await alphaPanel.waitFor({state:'visible'});
+    assert.equal(await page.locator('iframe[data-frame-key="e11"]').evaluate(el=>el===document.activeElement),true,
+      'the keyboard review leaves focus in the E11 child frame');
+    assert.equal(await alphaParentSkip.evaluate(el=>el===document.activeElement),false,
+      'the parent skip does not take focus as a side effect of the review');
     assert.match(await alphaPanel.innerText(),/E02\/E03 prerequisites replay-checked/);
     const alphaEntries=await page.locator('#alpha-chronicle-entries li').allInnerTexts();
     assert.deepEqual(alphaEntries.map(entry=>entry.split(':')[0]),[
@@ -206,12 +216,20 @@ try{
       /FIRST trial-1: quiet reader RETRY, activity group PASS; NOW trial-2: quiet reader PASS, activity group PASS; comparison recorded/);
     const chronicleLayout=await alphaPanel.evaluate(element=>{
       const panel=element.getBoundingClientRect();
+      const luminance=color=>{
+        const [r,g,b]=color.match(/[\d.]+/g).slice(0,3).map(n=>{n=Number(n)/255;return n<=.04045?n/12.92:((n+.055)/1.055)**2;});
+        return .2126*r+.7152*g+.0722*b;
+      };
+      const small=getComputedStyle(element.querySelector('.small'));
+      const background=getComputedStyle(element).backgroundColor;
+      const textLuminance=luminance(small.color),backgroundLuminance=luminance(background);
       const entries=[...element.querySelectorAll('li')].map(item=>({
         fontSize:parseFloat(getComputedStyle(item).fontSize),
         right:item.getBoundingClientRect().right
       }));
       return {clientWidth:element.clientWidth,scrollWidth:element.scrollWidth,panelRight:panel.right,
-        smallFont:parseFloat(getComputedStyle(element.querySelector('.small')).fontSize),entries};
+        smallFont:parseFloat(small.fontSize),
+        smallContrast:(Math.max(textLuminance,backgroundLuminance)+.05)/(Math.min(textLuminance,backgroundLuminance)+.05),entries};
     });
     assert.ok(chronicleLayout.scrollWidth<=chronicleLayout.clientWidth+1,
       `Alpha Chronicle has no horizontal overflow at ${viewportTag}`);
@@ -223,6 +241,8 @@ try{
       assert.ok(chronicleLayout.smallFont>=14.4,
         `mobile Chronicle source note stays at readable 14.4px at ${viewportTag}`);
     }
+    assert.ok(chronicleLayout.smallContrast>=4.5,
+      `Alpha Chronicle disclaimer text meets 4.5:1 contrast at ${viewportTag}: ${chronicleLayout.smallContrast}`);
     assert.equal(await e11.locator('#revisit').isVisible(),true,
       'the child-earned FIRST and NOW boards are visible after the corrected review');
     for(const [stage,id] of [['first','#revisit-first'],['now','#revisit-now']]){
@@ -234,6 +254,81 @@ try{
       element.scrollIntoView({block:'start',behavior:'instant'}));
     await page.screenshot({path:`test-results/season1-alpha-e11-alpha-chronicle-${viewportTag}.png`});
     await page.screenshot({path:`test-results/season1-alpha-e11-alpha-chronicle-full-${viewportTag}.png`,fullPage:true});
+
+    // Focused 390x700 child-to-parent keyboard and touch navigation check.
+    await page.setViewportSize({width:390,height:700});
+    const mobileChronicle=await alphaPanel.evaluate(element=>({
+      viewportWidth:innerWidth,documentWidth:document.documentElement.scrollWidth,
+      panelWidth:element.clientWidth,panelScrollWidth:element.scrollWidth,
+      headingFont:parseFloat(getComputedStyle(element.querySelector('h2')).fontSize),
+      sourceFont:parseFloat(getComputedStyle(element.querySelector('#alpha-chronicle-source')).fontSize),
+      entryFont:parseFloat(getComputedStyle(element.querySelector('li')).fontSize),
+      noteFont:parseFloat(getComputedStyle(element.querySelector('.small')).fontSize)
+    }));
+    assert.equal(mobileChronicle.viewportWidth,390);
+    assert.ok(mobileChronicle.documentWidth<=390,JSON.stringify(mobileChronicle));
+    assert.ok(mobileChronicle.panelScrollWidth<=mobileChronicle.panelWidth+1,JSON.stringify(mobileChronicle));
+    assert.ok(mobileChronicle.headingFont>=16&&mobileChronicle.sourceFont>=16&&
+      mobileChronicle.entryFont>=16&&mobileChronicle.noteFont>=14.4,JSON.stringify(mobileChronicle));
+    await page.screenshot({path:'test-results/season1-alpha-e11-alpha-chronicle-390x700.png',fullPage:true});
+
+    const alphaKeysBeforeSkip=await page.evaluate(()=>Object.keys(localStorage).sort());
+    const productionValuesBeforeSkip=await outside.evaluate(()=>Object.keys(localStorage).sort().map(key=>[key,localStorage.getItem(key)]));
+    // Enter E11 through the parent scene list, then Tab into the child's
+    // first focusable control. The skip is visible but never auto-focused.
+    await page.locator('#scene-steps [data-slot="12"]').focus();
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Tab');
+    assert.equal(await alphaParentSkip.evaluate(el=>el===document.activeElement),true,
+      'one Tab from the parent scene list enters E11 on its Alpha parent-navigation skip');
+    assert.ok(await alphaParentSkip.evaluate(el=>el.matches(':focus-visible')),
+      'the focused skip is visibly outlined');
+    await page.screenshot({path:'test-results/season1-alpha-e11-skip-focused-390x700.png'});
+    await page.keyboard.press('Enter');
+    assert.equal(await page.locator('#previous-scene').evaluate(el=>el===document.activeElement),true,
+      'activating the child skip moves focus to the parent Previous scene control');
+    const previousOutline=await page.locator('#previous-scene').evaluate(el=>({
+      style:getComputedStyle(el).outlineStyle,width:parseFloat(getComputedStyle(el).outlineWidth)
+    }));
+    assert.equal(previousOutline.style,'solid');
+    assert.ok(previousOutline.width>=3,JSON.stringify(previousOutline));
+    assert.equal(await page.locator('#scene-position').innerText(),'Scene 12 of 12',
+      'the skip moves focus without changing the current E11 scene');
+    await page.keyboard.press('Enter');
+    await alphaPanel.waitFor({state:'hidden'});
+    assert.equal(await page.locator('#scene-position').innerText(),'Scene 11 of 12');
+    assert.equal(await frame('e10').locator('#alpha-parent-nav-skip').count(),0,
+      'the E11 skip is absent from other Alpha episodes');
+    await page.keyboard.press('Tab');
+    assert.equal(await page.locator('#next-scene').evaluate(el=>el===document.activeElement),true);
+    assert.ok(await page.locator('#next-scene').evaluate(el=>el.matches(':focus-visible')));
+    await page.keyboard.press('Enter');
+    await alphaPanel.waitFor({state:'visible'});
+    assert.equal(await page.locator('#scene-position').innerText(),'Scene 12 of 12');
+    assert.equal(await alphaParentSkip.evaluate(el=>el===document.activeElement),false,
+      'returning to E11 does not steal focus from parent scene navigation');
+    assert.deepEqual(await page.evaluate(()=>Object.keys(localStorage).sort()),alphaKeysBeforeSkip,
+      'keyboard navigation adds no Alpha save keys');
+    assert.deepEqual(await outside.evaluate(()=>Object.keys(localStorage).sort().map(key=>[key,localStorage.getItem(key)])),
+      productionValuesBeforeSkip,'keyboard navigation leaves the production preview origin untouched');
+    assert.match(await e11.locator('#chronicle').innerText(),/canonical events: 0; unlocks: 0/);
+
+    const touchTarget=page.locator('#scene-steps [data-slot="11"]');
+    await touchTarget.evaluate(button=>button.addEventListener('pointerdown',event=>{
+      button.dataset.alphaAuditPointer=event.pointerType;
+    },{once:true}));
+    await touchTarget.tap();
+    assert.equal(await touchTarget.getAttribute('data-alpha-audit-pointer'),'touch');
+    await alphaPanel.waitFor({state:'hidden'});
+    await page.locator('#scene-steps [data-slot="12"]').tap();
+    await alphaPanel.waitFor({state:'visible'});
+    assert.deepEqual(await page.evaluate(()=>Object.keys(localStorage).sort()),alphaKeysBeforeSkip,
+      'touch navigation adds no Alpha save keys');
+    assert.deepEqual(await outside.evaluate(()=>Object.keys(localStorage).sort().map(key=>[key,localStorage.getItem(key)])),
+      productionValuesBeforeSkip,'touch navigation leaves the production preview origin untouched');
+    assert.match(await e11.locator('#chronicle').innerText(),/canonical events: 0; unlocks: 0/);
+    await page.setViewportSize({width,height});
+
     // Two individually valid E04 replays must not be interchangeable once
     // the Station has been earned. Rebuild the alternative without the two
     // wrong placements in a detached copy of the live storage.

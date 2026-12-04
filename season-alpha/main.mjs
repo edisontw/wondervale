@@ -95,6 +95,32 @@ function observeE11Review(frame){
     const chronicle=doc?.getElementById('chronicle');
     const returnLink=doc?.getElementById('e10-return');
     if(!chronicle||!returnLink)return;
+    const reviewControls=doc.getElementById('review-controls');
+    if(reviewControls&&doc.body&&!doc.getElementById('alpha-parent-nav-skip')){
+      const style=doc.createElement('style');
+      style.textContent='.alpha-parent-nav-skip{position:fixed;top:.5rem;left:.5rem;z-index:2147483647;transform:translateY(calc(-100% - 1rem))}.alpha-parent-nav-skip:focus-visible{transform:translateY(0);outline:3px solid #a56815;outline-offset:2px}';
+      doc.head.append(style);
+      const skip=doc.createElement('button');
+      skip.id='alpha-parent-nav-skip';
+      skip.type='button';
+      skip.className='alpha-parent-nav-skip';
+      skip.textContent='Skip to Alpha scene navigation';
+      skip.addEventListener('click',()=>{
+        if(scenes[current]?.frameKey==='e11'&&frames.get('e11')===frame){
+          const previous=$('previous-scene');
+          previous.dataset.alphaKeyboardFocus='true';
+          previous.focus({preventScroll:true});
+          const clearFocusMarker=()=>{
+            delete previous.dataset.alphaKeyboardFocus;
+            previous.removeEventListener('blur',clearFocusMarker);
+          };
+          previous.addEventListener('blur',clearFocusMarker);
+        }
+      });
+      // A conventional skip link comes first in the E11 tab order, but is
+      // never auto-focused and leaves the child in control until activated.
+      doc.body.prepend(skip);
+    }
     const observer=new MutationObserver(()=>refreshAlphaChronicle());
     observer.observe(chronicle,{childList:true,characterData:true,subtree:true});
     observer.observe(returnLink,{attributes:true,attributeFilter:['href','hidden']});
