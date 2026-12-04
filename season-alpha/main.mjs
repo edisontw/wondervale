@@ -41,6 +41,7 @@ function frameFor(scene,initialUrl=null){
   frame.dataset.frameKey=scene.frameKey;
   frame.addEventListener('load',()=>{
     try{if(frame.contentWindow.location.href==='about:blank')return;}catch{return;}
+    if(frame.dataset.frameKey==='e01')frame.contentDocument?.documentElement?.classList.add('alpha-preview');
     frame.dataset.loaded='true';
     frame.dataset.loadCount=String(Number(frame.dataset.loadCount||0)+1);
     bindSceneLinks(frame);
