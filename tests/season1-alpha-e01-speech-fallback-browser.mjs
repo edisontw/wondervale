@@ -79,7 +79,9 @@ try{
         const frame=page.frameLocator('iframe[data-frame-key="e01"]');
         const begin=frame.getByRole('button',{name:'Begin',exact:true});
         await begin.waitFor({state:'visible'});
-        assert.equal(await frame.locator('html').evaluate(element=>element.classList.contains('alpha-preview')),true,
+        const alphaRoot=frame.locator('html.alpha-preview');
+        await alphaRoot.waitFor({state:'attached'});
+        assert.equal(await alphaRoot.evaluate(element=>element.classList.contains('alpha-preview')),true,
           `${label}: Alpha-only responsive layout is explicitly scoped to the preview`);
         assert.equal(await frame.locator('body').evaluate(()=>typeof speechSynthesis),'undefined',`${label}: speech API override`);
         if(mode==='touch')await begin.tap();

@@ -5,6 +5,7 @@ on:
       - 'season-alpha/**'
       - 'scripts/serve_season1_alpha.mjs'
       - 'tests/season1-alpha-entry-browser.mjs'
+      - 'tests/season1-alpha-e01-speech-fallback-browser.mjs'
       - 'tests/season1-alpha-continuous-browser.mjs'
       - 'tests/season1-alpha-e05-restart-reentry-browser.mjs'
       - 'tests/season1-alpha-canonical-start-browser.mjs'
@@ -21,6 +22,7 @@ on:
       - 'season-alpha/**'
       - 'scripts/serve_season1_alpha.mjs'
       - 'tests/season1-alpha-entry-browser.mjs'
+      - 'tests/season1-alpha-e01-speech-fallback-browser.mjs'
       - 'tests/season1-alpha-continuous-browser.mjs'
       - 'tests/season1-alpha-e05-restart-reentry-browser.mjs'
       - 'tests/season1-alpha-canonical-start-browser.mjs'
@@ -69,6 +71,7 @@ jobs:
           done
           if [ "$ready" -ne 1 ]; then cat /tmp/wondervale-alpha-other-origin.log /tmp/wondervale-alpha-server.log >&2; exit 1; fi
           node tests/season1-alpha-entry-browser.mjs
+          node tests/season1-alpha-e01-speech-fallback-browser.mjs
           node tests/season1-alpha-canonical-start-browser.mjs
           node tests/season1-alpha-continuous-browser.mjs
           node tests/season1-alpha-e05-restart-reentry-browser.mjs
