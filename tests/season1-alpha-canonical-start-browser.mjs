@@ -42,6 +42,19 @@ try{
       }
     };
     const e01button=(scene,name)=>scene.getByRole('button',{name,exact:true});
+    const isFocused=locator=>locator.evaluate(element=>element===document.activeElement).catch(()=>false);
+    const tabTo=async(locator,maxTabs=80)=>{
+      for(let count=1;count<=maxTabs;count++){
+        await page.keyboard.press('Tab');
+        if(await isFocused(locator))return count;
+      }
+      return -1;
+    };
+    const focusGeometry=async locator=>({
+      viewport:await locator.evaluate(()=>({width:innerWidth,height:innerHeight})),
+      box:await locator.boundingBox(),
+      focusVisible:await locator.evaluate(element=>element.matches(':focus-visible'))
+    });
     const finishChapter=async scene=>{
       let steps=0;
       while(await scene.getByRole('button',{name:'Continue',exact:true}).count()){
@@ -82,12 +95,44 @@ try{
     assert.ok(e01Ledger.includes('episode_completed:s01e01'));
     assert.equal(await e01.getByRole('link',{name:'Continue to Episode 2 · Riverside →',exact:true}).count(),1);
 
-    // E01's existing chapter link advances the shell and keeps its accepted local save.
-    await e01.getByRole('link',{name:'Continue to Episode 2 · Riverside →',exact:true}).click();
+    // Keyboard entry into E02 at the short-landscape Alpha viewport uses the
+    // completed local E01 save earned by this real child-operated journey.
+    await page.setViewportSize({width:568,height:320});
+    const e01Next=e01.getByRole('link',{name:'Continue to Episode 2 · Riverside →',exact:true});
+    assert.notEqual(await tabTo(e01Next),-1,'E01 chapter handoff is reachable by Tab');
+    const e01NextFocus=await focusGeometry(e01Next);
+    assert.ok(e01NextFocus.focusVisible&&e01NextFocus.box&&e01NextFocus.box.x>=0&&
+      e01NextFocus.box.y>=0&&e01NextFocus.box.x+e01NextFocus.box.width<=568&&
+      e01NextFocus.box.y+e01NextFocus.box.height<=320,
+    'E01 chapter handoff has visible keyboard focus inside the 568×320 viewport: '+JSON.stringify(e01NextFocus));
+    await page.keyboard.press('Enter');
     await ready(2,'e02');
     const e02=frame('e02');
-    assert.equal(await e02.getByRole('button',{name:'Begin Riverside adventure'}).count(),1);
-    await e02.getByRole('button',{name:'Begin Riverside adventure'}).click();
+    const beginE02=e02.getByRole('button',{name:'Begin Riverside adventure',exact:true});
+    await beginE02.waitFor({state:'visible'});
+    await page.waitForFunction(()=>{
+      const frame=document.querySelector('iframe[data-frame-key="e02"]');
+      return document.activeElement===frame&&frame?.contentDocument?.querySelector('button[data-a="begin"]')===frame.contentDocument.activeElement;
+    },{timeout:5000});
+    const beginFocus=await focusGeometry(beginE02);
+    assert.ok(beginFocus.focusVisible&&beginFocus.box&&beginFocus.box.x>=0&&beginFocus.box.y>=0&&
+      beginFocus.box.x+beginFocus.box.width<=568&&beginFocus.box.y+beginFocus.box.height<=320,
+    'keyboard handoff focuses the visible E02 Begin action inside the 568×320 viewport: '+JSON.stringify(beginFocus));
+    await page.keyboard.press('Enter');
+    const firstE02Line=e02.locator('[data-line]').first();
+    await firstE02Line.waitFor({state:'visible'});
+    assert.equal((await firstE02Line.innerText()).trim(),'Milo and his friends have a new place to visit.');
+    const firstContinue=e02.getByRole('button',{name:'Continue',exact:true});
+    await firstContinue.waitFor({state:'visible'});
+    assert.notEqual(await tabTo(firstContinue),-1,'the first E02 reading control is keyboard reachable');
+    const continueFocus=await focusGeometry(firstContinue);
+    assert.ok(continueFocus.focusVisible&&continueFocus.box&&continueFocus.box.x>=0&&continueFocus.box.y>=0&&
+      continueFocus.box.x+continueFocus.box.width<=568&&continueFocus.box.y+continueFocus.box.height<=320,
+    'the first E02 reading control has visible focus inside the 568×320 viewport: '+JSON.stringify(continueFocus));
+    const firstLineId=await firstE02Line.getAttribute('data-line');
+    await page.keyboard.press('Enter');
+    await e02.locator(`[data-line]:not([data-line="${firstLineId}"])`).first().waitFor({state:'visible'});
+    await page.setViewportSize({width:1366,height:900});
     await finishChapter(e02);
     await e02.getByRole('button',{name:'Go to public lookout',exact:true}).click();
     await finishChapter(e02);
