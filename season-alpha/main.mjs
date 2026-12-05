@@ -110,7 +110,7 @@ function observeE11Review(frame){
         if(scenes[current]?.frameKey==='e11'&&frames.get('e11')===frame){
           const previous=$('previous-scene');
           previous.dataset.alphaKeyboardFocus='true';
-          previous.focus({preventScroll:true});
+          previous.focus();
           const clearFocusMarker=()=>{
             delete previous.dataset.alphaKeyboardFocus;
             previous.removeEventListener('blur',clearFocusMarker);

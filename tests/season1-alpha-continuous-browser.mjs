@@ -255,8 +255,9 @@ try{
     await page.screenshot({path:`test-results/season1-alpha-e11-alpha-chronicle-${viewportTag}.png`});
     await page.screenshot({path:`test-results/season1-alpha-e11-alpha-chronicle-full-${viewportTag}.png`,fullPage:true});
 
-    // Focused 390x700 child-to-parent keyboard and touch navigation check.
-    await page.setViewportSize({width:390,height:700});
+    // Focused 320x700 CSS viewport proxy, representing 640px at 200%, for
+    // child-to-parent keyboard and touch navigation. This is not browser zoom.
+    await page.setViewportSize({width:320,height:700});
     const mobileChronicle=await alphaPanel.evaluate(element=>({
       viewportWidth:innerWidth,documentWidth:document.documentElement.scrollWidth,
       panelWidth:element.clientWidth,panelScrollWidth:element.scrollWidth,
@@ -265,12 +266,34 @@ try{
       entryFont:parseFloat(getComputedStyle(element.querySelector('li')).fontSize),
       noteFont:parseFloat(getComputedStyle(element.querySelector('.small')).fontSize)
     }));
-    assert.equal(mobileChronicle.viewportWidth,390);
-    assert.ok(mobileChronicle.documentWidth<=390,JSON.stringify(mobileChronicle));
+    assert.equal(mobileChronicle.viewportWidth,320);
+    assert.ok(mobileChronicle.documentWidth<=320,JSON.stringify(mobileChronicle));
     assert.ok(mobileChronicle.panelScrollWidth<=mobileChronicle.panelWidth+1,JSON.stringify(mobileChronicle));
     assert.ok(mobileChronicle.headingFont>=16&&mobileChronicle.sourceFont>=16&&
       mobileChronicle.entryFont>=16&&mobileChronicle.noteFont>=14.4,JSON.stringify(mobileChronicle));
-    await page.screenshot({path:'test-results/season1-alpha-e11-alpha-chronicle-390x700.png',fullPage:true});
+    const targetWidths=await page.evaluate(()=>({viewport:innerWidth,document:document.documentElement.scrollWidth}));
+    assert.ok(targetWidths.document<=targetWidths.viewport+1,JSON.stringify(targetWidths));
+    const e11Frame=page.locator('iframe[data-frame-key="e11"]');
+    const childWidths=await e11Frame.evaluate(element=>({
+      viewport:element.contentWindow.innerWidth,
+      document:element.contentDocument.documentElement.scrollWidth
+    }));
+    assert.ok(childWidths.document<=childWidths.viewport+1,JSON.stringify(childWidths));
+    const finalChronicleEntry=alphaPanel.locator('#alpha-chronicle-entries li').last();
+    assert.match(await finalChronicleEntry.innerText(),/^E11:.*layout cells placed: 4; model review: recorded/);
+    assert.match(await finalChronicleEntry.innerText(),
+      /FIRST trial-1: quiet reader RETRY, activity group PASS; NOW trial-2: quiet reader PASS, activity group PASS/);
+    for(const [label,target] of [
+      ['Alpha Chronicle heading',alphaPanel.locator('h2')],
+      ['E11 child-facing Chronicle entry',finalChronicleEntry]
+    ]){
+      await target.scrollIntoViewIfNeeded();
+      const rect=await target.boundingBox();
+      assert.ok(rect&&rect.width>0&&rect.height>0&&rect.x>=0&&rect.x+rect.width<=320&&
+        rect.y>=0&&rect.y+rect.height<=700,
+        `${label} stays reachable in the 320px CSS viewport: ${JSON.stringify(rect)}`);
+    }
+    await page.screenshot({path:'test-results/season1-alpha-e11-alpha-chronicle-320x700-proxy.png',fullPage:true});
 
     const alphaKeysBeforeSkip=await page.evaluate(()=>Object.keys(localStorage).sort());
     const productionValuesBeforeSkip=await outside.evaluate(()=>Object.keys(localStorage).sort().map(key=>[key,localStorage.getItem(key)]));
@@ -283,7 +306,21 @@ try{
       'one Tab from the parent scene list enters E11 on its Alpha parent-navigation skip');
     assert.ok(await alphaParentSkip.evaluate(el=>el.matches(':focus-visible')),
       'the focused skip is visibly outlined');
-    await page.screenshot({path:'test-results/season1-alpha-e11-skip-focused-390x700.png'});
+    const skipRect=await alphaParentSkip.evaluate(el=>{
+      const r=el.getBoundingClientRect();
+      return {left:r.left,top:r.top,right:r.right,bottom:r.bottom,
+        viewportWidth:innerWidth,viewportHeight:innerHeight,
+        visible:r.width>0&&r.height>0&&r.left>=0&&r.top>=0&&r.right<=innerWidth&&r.bottom<=innerHeight};
+    });
+    assert.ok(skipRect.visible,'the focused child skip is visible: '+JSON.stringify(skipRect));
+    const skipFrameRect=await e11Frame.evaluate(element=>{
+      const r=element.getBoundingClientRect();
+      return {left:r.left,top:r.top,right:r.right,bottom:r.bottom,
+        viewportWidth:innerWidth,viewportHeight:innerHeight,
+        visible:r.right>0&&r.bottom>0&&r.left<innerWidth&&r.top<innerHeight};
+    });
+    assert.ok(skipFrameRect.visible,'the focused child skip remains in the parent viewport: '+JSON.stringify(skipFrameRect));
+    await page.screenshot({path:'test-results/season1-alpha-e11-skip-focused-320x700-proxy.png'});
     await page.keyboard.press('Enter');
     assert.equal(await page.locator('#previous-scene').evaluate(el=>el===document.activeElement),true,
       'activating the child skip moves focus to the parent Previous scene control');
@@ -292,6 +329,15 @@ try{
     }));
     assert.equal(previousOutline.style,'solid');
     assert.ok(previousOutline.width>=3,JSON.stringify(previousOutline));
+    const previousRect=await page.locator('#previous-scene').evaluate(el=>{
+      const r=el.getBoundingClientRect();
+      return {left:r.left,top:r.top,right:r.right,bottom:r.bottom,
+        viewportWidth:innerWidth,viewportHeight:innerHeight,scrollY,
+        visible:r.width>0&&r.height>0&&r.left>=0&&r.top>=0&&r.right<=innerWidth&&r.bottom<=innerHeight};
+    });
+    assert.ok(previousRect.visible,
+      'Previous scene stays visible when the child skip transfers focus: '+JSON.stringify(previousRect));
+    await page.screenshot({path:'test-results/season1-alpha-e11-previous-focused-320x700-proxy.png'});
     assert.equal(await page.locator('#scene-position').innerText(),'Scene 12 of 12',
       'the skip moves focus without changing the current E11 scene');
     await page.keyboard.press('Enter');
