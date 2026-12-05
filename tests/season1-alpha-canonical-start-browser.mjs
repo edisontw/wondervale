@@ -123,9 +123,11 @@ try{
     let signalE02Request;
     const e02RequestSeen=new Promise(resolve=>{signalE02Request=resolve;});
     const e02LoadGate=new Promise(resolve=>{releaseE02=resolve;});
-    await pendingPage.route('**/e02/main.mjs',async route=>{
-      signalE02Request();
-      await e02LoadGate;
+    await pendingContext.route('**/*',async route=>{
+      if(new URL(route.request().url()).pathname.endsWith('/e02/main.mjs')){
+        signalE02Request();
+        await e02LoadGate;
+      }
       await route.continue();
     });
     try{
@@ -133,15 +135,22 @@ try{
       const pendingNext=pendingPage.frameLocator('iframe[data-frame-key="e01"]')
         .getByRole('link',{name:'Continue to Episode 2 · Riverside →',exact:true});
       await pendingNext.waitFor({state:'visible'});
-      await pendingNext.focus();
+      let pendingNextTabs=-1;
+      for(let count=1;count<=80;count++){
+        await pendingPage.keyboard.press('Tab');
+        if(await pendingNext.evaluate(element=>element===document.activeElement).catch(()=>false)){
+          pendingNextTabs=count;break;
+        }
+      }
+      assert.notEqual(pendingNextTabs,-1,'the delayed E01 handoff is activated from keyboard focus');
       await pendingPage.keyboard.press('Enter');
+      await pendingPage.waitForFunction(()=>document.querySelector('#scene-position')?.textContent==='Scene 2 of 12');
       let requestTimeout;
       try{
         await Promise.race([e02RequestSeen,new Promise((_,reject)=>{
           requestTimeout=setTimeout(()=>reject(new Error('E02 main module request was not intercepted')),5000);
         })]);
       }finally{clearTimeout(requestTimeout);}
-      await pendingPage.waitForFunction(()=>document.querySelector('#scene-position')?.textContent==='Scene 2 of 12');
       await pendingPage.locator('#previous-scene').click();
       await pendingPage.waitForFunction(()=>document.querySelector('#scene-position')?.textContent==='Scene 1 of 12');
       await pendingPage.locator('#next-scene').click();
@@ -159,7 +168,7 @@ try{
       assert.equal(staleFocus,false,'a keyboard focus request is cancelled after a quick leave-and-return by scene navigation');
     }finally{
       releaseE02();
-      await pendingPage.unroute('**/e02/main.mjs').catch(()=>{});
+      await pendingContext.unroute('**/*').catch(()=>{});
       await pendingContext.close();
     }
 
