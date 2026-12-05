@@ -95,6 +95,74 @@ try{
     assert.ok(e01Ledger.includes('episode_completed:s01e01'));
     assert.equal(await e01.getByRole('link',{name:'Continue to Episode 2 · Riverside →',exact:true}).count(),1);
 
+    // The same locally earned E01 save checks that mouse activation retains its
+    // old behavior and a pending keyboard focus cannot survive a scene change.
+    const pointerPage=await context.newPage();
+    await pointerPage.setViewportSize({width:568,height:320});
+    await pointerPage.goto(alphaBase+'/season-alpha/');
+    const pointerNext=pointerPage.frameLocator('iframe[data-frame-key="e01"]')
+      .getByRole('link',{name:'Continue to Episode 2 · Riverside →',exact:true});
+    await pointerNext.waitFor({state:'visible'});
+    await pointerNext.click();
+    await pointerPage.waitForFunction(()=>{
+      const frame=document.querySelector('iframe[data-frame-key="e02"]');
+      return document.querySelector('#scene-position')?.textContent==='Scene 2 of 12'&&frame?.dataset.loaded==='true';
+    });
+    const pointerBeginFocused=await pointerPage.locator('iframe[data-frame-key="e02"]').evaluate(frame=>
+      frame.contentDocument.activeElement===frame.contentDocument.querySelector('button[data-a="begin"]'));
+    assert.equal(pointerBeginFocused,false,'pointer E01→E02 handoff does not move focus to Begin');
+    await pointerPage.close();
+
+    const completedE01Save=await page.locator('iframe[data-frame-key="e01"]').evaluate((frame,key)=>
+      frame.contentWindow.localStorage.getItem(key),e01SaveKey);
+    const pendingContext=await browser.newContext({viewport:{width:568,height:320},reducedMotion:'reduce'});
+    await pendingContext.addInitScript(({key,value})=>localStorage.setItem(key,value),
+      {key:e01SaveKey,value:completedE01Save});
+    const pendingPage=await pendingContext.newPage();
+    let releaseE02;
+    let signalE02Request;
+    const e02RequestSeen=new Promise(resolve=>{signalE02Request=resolve;});
+    const e02LoadGate=new Promise(resolve=>{releaseE02=resolve;});
+    await pendingPage.route('**/e02/main.mjs',async route=>{
+      signalE02Request();
+      await e02LoadGate;
+      await route.continue();
+    });
+    try{
+      await pendingPage.goto(alphaBase+'/season-alpha/');
+      const pendingNext=pendingPage.frameLocator('iframe[data-frame-key="e01"]')
+        .getByRole('link',{name:'Continue to Episode 2 · Riverside →',exact:true});
+      await pendingNext.waitFor({state:'visible'});
+      await pendingNext.focus();
+      await pendingPage.keyboard.press('Enter');
+      let requestTimeout;
+      try{
+        await Promise.race([e02RequestSeen,new Promise((_,reject)=>{
+          requestTimeout=setTimeout(()=>reject(new Error('E02 main module request was not intercepted')),5000);
+        })]);
+      }finally{clearTimeout(requestTimeout);}
+      await pendingPage.waitForFunction(()=>document.querySelector('#scene-position')?.textContent==='Scene 2 of 12');
+      await pendingPage.locator('#previous-scene').click();
+      await pendingPage.waitForFunction(()=>document.querySelector('#scene-position')?.textContent==='Scene 1 of 12');
+      await pendingPage.locator('#next-scene').click();
+      await pendingPage.waitForFunction(()=>document.querySelector('#scene-position')?.textContent==='Scene 2 of 12');
+      releaseE02();
+      await pendingPage.waitForFunction(()=>document.querySelector('iframe[data-frame-key="e02"]')?.dataset.loaded==='true');
+      const pendingBegin=pendingPage.frameLocator('iframe[data-frame-key="e02"]')
+        .getByRole('button',{name:'Begin Riverside adventure',exact:true});
+      await pendingBegin.waitFor({state:'visible'});
+      await pendingPage.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+      const staleFocus=await pendingPage.evaluate(()=>{
+        const frame=document.querySelector('iframe[data-frame-key="e02"]');
+        return document.activeElement===frame&&frame?.contentDocument?.activeElement===frame.contentDocument.querySelector('button[data-a="begin"]');
+      });
+      assert.equal(staleFocus,false,'a keyboard focus request is cancelled after a quick leave-and-return by scene navigation');
+    }finally{
+      releaseE02();
+      await pendingPage.unroute('**/e02/main.mjs').catch(()=>{});
+      await pendingContext.close();
+    }
+
     // Keyboard entry into E02 at the short-landscape Alpha viewport uses the
     // completed local E01 save earned by this real child-operated journey.
     await page.setViewportSize({width:568,height:320});

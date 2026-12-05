@@ -20,6 +20,7 @@ const frameHost=$('scene-frame');
 const frames=new Map();
 const reviewObservers=new WeakMap();
 let current=0;
+let pendingSceneFocusCancel=null;
 const opened=new Set();
 
 for(const scene of scenes){
@@ -66,9 +67,18 @@ function sceneAt(href){
 }
 
 function focusE02Begin(frame){
-  let observer,timer;
-  const stop=()=>{observer?.disconnect();clearTimeout(timer);};
+  let observer,timer,loadListener,cancelled=false;
+  const stop=()=>{
+    if(cancelled)return;
+    cancelled=true;
+    observer?.disconnect();
+    clearTimeout(timer);
+    if(loadListener)frame.removeEventListener('load',loadListener);
+    if(pendingSceneFocusCancel===stop)pendingSceneFocusCancel=null;
+  };
+  pendingSceneFocusCancel=stop;
   const focus=()=>{
+    if(cancelled)return true;
     if(frame.hidden||scenes[current]?.frameKey!=='e02'){stop();return true;}
     if(frame.dataset.loaded!=='true')return false;
     try{
@@ -87,12 +97,13 @@ function focusE02Begin(frame){
   };
   if(frame.dataset.loaded==='true')start();
   else{
-    const onLoad=()=>{
+    loadListener=()=>{
       if(frame.dataset.loaded!=='true')return;
-      frame.removeEventListener('load',onLoad);
+      frame.removeEventListener('load',loadListener);
+      loadListener=null;
       start();
     };
-    frame.addEventListener('load',onLoad);
+    frame.addEventListener('load',loadListener);
   }
 }
 
@@ -225,6 +236,8 @@ function isStillBlocked(scene,frame){
 }
 
 function show(index,entryUrl=null){
+  pendingSceneFocusCancel?.();
+  pendingSceneFocusCancel=null;
   current=Math.max(0,Math.min(scenes.length-1,index));
   const scene=scenes[current];
   opened.add(current);
