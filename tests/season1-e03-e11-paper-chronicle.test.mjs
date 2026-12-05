@@ -7,6 +7,8 @@ import {paperLoopFixture} from './fixtures/season1-e03-e11-paper.mjs';
 import * as E06 from '../e06-scene/scene-model.mjs';
 import {sevenSceneUpstream} from './fixtures/season1-e04-e09-paper.mjs';
 import {paperGardenRevisit} from '../e11-scene/garden-revisit.mjs';
+import * as E11 from '../engine/s01e11-authoring-prototype.mjs';
+import {decodeLoopTransfer,encodeLoopTransfer} from '../authoring-labs/e10-e11-scene-transfer.mjs';
 test('genuine E02/E03 and replayed E04-E11 yield only child-earned PAPER Chronicle',()=>{
  const {e02,e03}=canonicalCheckpoints(),fragment=paperLoopFixture();
  const result=paperChronicle(e02,e03,fragment);
@@ -77,3 +79,45 @@ test('E11 garden revisit visibly derives FIRST/NOW from child-earned E06 water t
  assert.equal(paperGardenRevisit(forgedGrowth),null);
  assert.equal(paperGardenRevisit(null),null);
 });
+
+test('Alpha PAPER Chronicle derives E11 FIRST/NOW outcomes from saved, replayed trials',()=>{
+ const base=decodeLoopTransfer(paperLoopFixture());
+ assert.ok(base);
+ let e11=E11.fresh();
+ const act=action=>{e11=E11.dispatch(e11,action);};
+ act({type:'place',tokenId:'access',cells:['1,1','1,2']});
+ act({type:'place',tokenId:'quiet',cells:['0,1']});
+ act({type:'place',tokenId:'activity',cells:['0,2']});
+ act({type:'test-user',userId:'quiet_reader'});
+ act({type:'test-user',userId:'activity_group'});
+ assert.equal(e11.tests.quiet_reader.passed,false);
+ assert.equal(e11.tests.activity_group.passed,true);
+ act({type:'snapshot-trial'});
+ act({type:'place',tokenId:'activity',cells:['2,1']});
+ act({type:'test-user',userId:'quiet_reader'});
+ act({type:'test-user',userId:'activity_group'});
+ assert.equal(e11.tests.quiet_reader.passed,true);
+ assert.equal(e11.tests.activity_group.passed,true);
+ act({type:'snapshot-trial'});
+ act({type:'compare-trials',first:'trial-1',second:'trial-2'});
+
+ const chronicleText=forE11(base,e11);
+ assert.match(chronicleText,/FIRST trial-1: quiet reader RETRY, activity group PASS/);
+ assert.match(chronicleText,/NOW trial-2: quiet reader PASS, activity group PASS/);
+ assert.match(chronicleText,/comparison recorded/);
+
+ // A subsequent layout change invalidates the comparison; the Chronicle must follow replay.
+ act({type:'place',tokenId:'activity',cells:['2,0']});
+ assert.equal(e11.comparison,null);
+ assert.match(forE11(base,e11),/comparison pending/);
+
+ const reset=E11.dispatch(e11,{type:'reset'});
+ assert.match(forE11(base,reset),/No child-tested FIRST\/NOW comparison yet/);
+});
+
+function forE11(base,e11){
+ const fragment=encodeLoopTransfer(base.e10,e11,base.upstream);
+ assert.ok(fragment);
+ const result=paperChronicle(null,null,fragment);
+ return result.entries.find(entry=>entry.scene==='E11').text;
+}

@@ -11,6 +11,20 @@ import {view as view09} from '../e09-scene/scene-model.mjs';
 import {view as view10} from './unnamed-story-model.mjs';
 import {projection as view11} from '../engine/s01e11-authoring-prototype.mjs';
 
+export function firstNowSummary(projection){
+ const trials=projection.trials;
+ if(!trials.length)return 'No child-tested FIRST/NOW comparison yet';
+ const firstId=projection.comparison?.first;
+ const nowId=projection.comparison?.second;
+ const first=trials.find(trial=>trial.id===firstId)||trials[0];
+ const now=trials.find(trial=>trial.id===nowId)||trials.at(-1);
+ const outcome=(stage,trial)=>stage+' '+trial.id+': quiet reader '+
+  (trial.tests.quiet_reader.passed?'PASS':'RETRY')+', activity group '+
+  (trial.tests.activity_group.passed?'PASS':'RETRY');
+ return outcome('FIRST',first)+'; '+(now===first?'NOW not yet saved':outcome('NOW',now))+
+  '; comparison '+(projection.comparison?'recorded':'pending');
+}
+
 export function paperChronicle(e02Save,e03Save,fragment){
  const gate=e04Handoff(e02Save,e03Save);
  const base={e03Ready:gate.ready,sourceIds:gate.ready?gate.sources:null,
@@ -37,6 +51,7 @@ export function paperChronicle(e02Save,e03Save,fragment){
    {scene:'E09',text:'Lower PAPER survey  ' + (f.story.provisionalFinished?'checked':'still in progress') + '; upper North Hill remains CLOSED.'},
    {scene:'E10',text:'Fictional traces and two SIMULATED needs compared; FIRST/NOW model revised.'},
    {scene:'E11',text:'Reversible PAPER layout cells placed: '+placed+
-    '; model review: '+(h.reviewed?'recorded':'pending')+'. Shared place remains CLOSED.'}
+    '; model review: '+(h.reviewed?'recorded':'pending')+'; '+
+    firstNowSummary(h)+'. Shared place remains CLOSED.'}
   ]};
 }

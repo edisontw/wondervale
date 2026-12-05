@@ -360,9 +360,15 @@ try{
  try{
   await btn(page,'Place access strip (two middle cells)').focus();await page.keyboard.press('Enter');
   assert.equal(await btn(page,'Place access strip (two middle cells)').isDisabled(),true);
+  assert.equal(await page.evaluate(()=>document.activeElement.tagName),'BUTTON',
+   'keyboard placement keeps focus on an enabled follow-up control after the static action becomes disabled');
   await btn(page,'Place quiet seat').focus();await page.keyboard.press('Space');
+  assert.equal(await page.evaluate(()=>document.activeElement.dataset.focusKey),'Place quiet seat',
+   'keyboard tool selection restores focus to the selected control after toolbar rerender');
   await btn(page,'Cell 0,1').focus();await page.keyboard.press('Enter');
   assert.match(await page.locator('#grid').innerText(),/Quiet/);
+  assert.equal(await page.evaluate(()=>document.activeElement.getAttribute('aria-label')),'Cell 0,2',
+   'keyboard placement advances focus to the next enabled grid cell after rerender');
   await btn(page,'Undo last model action').focus();await page.keyboard.press('Enter');
   assert.doesNotMatch(await page.locator('#grid').innerText(),/Quiet/);
   assert.equal(await btn(page,'Place quiet seat').isEnabled(),true);

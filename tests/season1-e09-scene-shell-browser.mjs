@@ -81,6 +81,12 @@ try{
   await p.locator('#start').focus();await p.keyboard.press('Enter');
   await p.locator('[data-key="walk-signpost"]').focus();await p.keyboard.press('Space');
   assert.match(await p.locator('#inspections').innerText(),/Signpost/);
+  assert.equal(await p.evaluate(()=>document.activeElement.dataset.anchor),'fence_view',
+   'keyboard walk focuses the next reachable safe map anchor after controls are rebuilt');
+  await p.keyboard.press('Enter');
+  assert.match(await p.locator('#inspections').innerText(),/Fence lookout/);
+  assert.equal(await p.evaluate(()=>document.activeElement.dataset.anchor),'signpost',
+   'the next keyboard step remains reachable after the previous anchor is replaced');
  }finally{await ctx.close();}
  console.log('E09 isolated scene Chromium PASS: four viewports, keyboard, closed stop, gap revision, before/now survey, callback, restart');
 }finally{await browser.close();}

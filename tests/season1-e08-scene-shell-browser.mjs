@@ -104,6 +104,15 @@ try{
   assert.match(await p.locator('#inspected').innerText(),/brackets/);
   await p.locator('[data-key="walk-landing"]').focus();await p.keyboard.press('Enter');
   assert.match(await p.locator('#milo').innerText(),/lower landing/);
+  assert.equal(await p.evaluate(()=>document.activeElement.dataset.anchor),'side',
+   'keyboard use of the named walk action continues at the next reachable safe anchor');
+  await p.keyboard.press('Enter');
+  assert.match(await p.locator('#milo').innerText(),/side/);
+  assert.equal(await p.evaluate(()=>document.activeElement.dataset.anchor),'lower-landing',
+   'focus wraps to the remaining reachable safe anchor instead of the page body');
+  await p.keyboard.press('Enter');
+  assert.match(await p.locator('#milo').innerText(),/lower landing/);
+  assert.equal(await p.evaluate(()=>document.activeElement.dataset.anchor),'side');
  }finally{await ctx.close();}
  console.log('E08 isolated scene Chromium PASS: four viewports, keyboard, partial light, two views, callback, restart');
 }finally{await browser.close();}

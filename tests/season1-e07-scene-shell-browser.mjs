@@ -110,6 +110,14 @@ try{
   assert.equal(await pathTarget.isEnabled(),true);
   await pathTarget.focus();await p.keyboard.press('Enter');
   assert.match(await p.locator('#layout').innerText(),/path-clear-water-blocked/);
+  assert.equal(await p.evaluate(()=>document.activeElement.closest('#board')!==null),true,
+   'keyboard focus remains in the board after an accepted snap re-renders its targets');
+  assert.notEqual(await p.evaluate(()=>document.activeElement.dataset.cell),'3,2',
+   'focus advances to an available snap after its previous placement is applied');
+  await p.keyboard.press('Enter');
+  assert.match(await p.locator('#layout').innerText(),/channel-clear-path-blocked/,
+   'the next placement can be chosen without rebuilding keyboard focus');
+  assert.equal(await p.evaluate(()=>document.activeElement.closest('#board')!==null),true);
  }finally{await ctx.close();}
  console.log('E07 isolated scene Chromium PASS: four viewports, keyboard, wrong-first, revisit, restart');
 }finally{await browser.close();}

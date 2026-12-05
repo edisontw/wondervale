@@ -42,6 +42,19 @@ try{
       }
     };
     const e01button=(scene,name)=>scene.getByRole('button',{name,exact:true});
+    const isFocused=locator=>locator.evaluate(element=>element===document.activeElement).catch(()=>false);
+    const tabTo=async(locator,maxTabs=80)=>{
+      for(let count=1;count<=maxTabs;count++){
+        await page.keyboard.press('Tab');
+        if(await isFocused(locator))return count;
+      }
+      return -1;
+    };
+    const focusGeometry=async locator=>({
+      viewport:await locator.evaluate(()=>({width:innerWidth,height:innerHeight})),
+      box:await locator.boundingBox(),
+      focusVisible:await locator.evaluate(element=>element.matches(':focus-visible'))
+    });
     const finishChapter=async scene=>{
       let steps=0;
       while(await scene.getByRole('button',{name:'Continue',exact:true}).count()){
@@ -82,12 +95,121 @@ try{
     assert.ok(e01Ledger.includes('episode_completed:s01e01'));
     assert.equal(await e01.getByRole('link',{name:'Continue to Episode 2 · Riverside →',exact:true}).count(),1);
 
-    // E01's existing chapter link advances the shell and keeps its accepted local save.
-    await e01.getByRole('link',{name:'Continue to Episode 2 · Riverside →',exact:true}).click();
+    // The same locally earned E01 save checks that mouse activation retains its
+    // old behavior and a pending keyboard focus cannot survive a scene change.
+    const pointerPage=await context.newPage();
+    await pointerPage.setViewportSize({width:568,height:320});
+    await pointerPage.goto(alphaBase+'/season-alpha/');
+    const pointerNext=pointerPage.frameLocator('iframe[data-frame-key="e01"]')
+      .getByRole('link',{name:'Continue to Episode 2 · Riverside →',exact:true});
+    await pointerNext.waitFor({state:'visible'});
+    await pointerNext.click();
+    await pointerPage.waitForFunction(()=>{
+      const frame=document.querySelector('iframe[data-frame-key="e02"]');
+      return document.querySelector('#scene-position')?.textContent==='Scene 2 of 12'&&frame?.dataset.loaded==='true';
+    });
+    const pointerBeginFocused=await pointerPage.locator('iframe[data-frame-key="e02"]').evaluate(frame=>
+      frame.contentDocument.activeElement===frame.contentDocument.querySelector('button[data-a="begin"]'));
+    assert.equal(pointerBeginFocused,false,'pointer E01→E02 handoff does not move focus to Begin');
+    await pointerPage.close();
+
+    const completedE01Save=await page.locator('iframe[data-frame-key="e01"]').evaluate((frame,key)=>
+      frame.contentWindow.localStorage.getItem(key),e01SaveKey);
+    const pendingContext=await browser.newContext({viewport:{width:568,height:320},reducedMotion:'reduce'});
+    await pendingContext.addInitScript(({key,value})=>localStorage.setItem(key,value),
+      {key:e01SaveKey,value:completedE01Save});
+    const pendingPage=await pendingContext.newPage();
+    let releaseE02;
+    let signalE02Request;
+    const e02RequestSeen=new Promise(resolve=>{signalE02Request=resolve;});
+    const e02LoadGate=new Promise(resolve=>{releaseE02=resolve;});
+    await pendingContext.route('**/*',async route=>{
+      if(new URL(route.request().url()).pathname.endsWith('/e02/main.mjs')){
+        signalE02Request();
+        await e02LoadGate;
+      }
+      await route.continue();
+    });
+    try{
+      await pendingPage.goto(alphaBase+'/season-alpha/');
+      const pendingNext=pendingPage.frameLocator('iframe[data-frame-key="e01"]')
+        .getByRole('link',{name:'Continue to Episode 2 · Riverside →',exact:true});
+      await pendingNext.waitFor({state:'visible'});
+      let pendingNextTabs=-1;
+      for(let count=1;count<=80;count++){
+        await pendingPage.keyboard.press('Tab');
+        if(await pendingNext.evaluate(element=>element===document.activeElement).catch(()=>false)){
+          pendingNextTabs=count;break;
+        }
+      }
+      assert.notEqual(pendingNextTabs,-1,'the delayed E01 handoff is activated from keyboard focus');
+      await pendingPage.keyboard.press('Enter');
+      await pendingPage.waitForFunction(()=>document.querySelector('#scene-position')?.textContent==='Scene 2 of 12');
+      let requestTimeout;
+      try{
+        await Promise.race([e02RequestSeen,new Promise((_,reject)=>{
+          requestTimeout=setTimeout(()=>reject(new Error('E02 main module request was not intercepted')),5000);
+        })]);
+      }finally{clearTimeout(requestTimeout);}
+      await pendingPage.locator('#previous-scene').click();
+      await pendingPage.waitForFunction(()=>document.querySelector('#scene-position')?.textContent==='Scene 1 of 12');
+      await pendingPage.locator('#next-scene').click();
+      await pendingPage.waitForFunction(()=>document.querySelector('#scene-position')?.textContent==='Scene 2 of 12');
+      releaseE02();
+      await pendingPage.waitForFunction(()=>document.querySelector('iframe[data-frame-key="e02"]')?.dataset.loaded==='true');
+      const pendingBegin=pendingPage.frameLocator('iframe[data-frame-key="e02"]')
+        .getByRole('button',{name:'Begin Riverside adventure',exact:true});
+      await pendingBegin.waitFor({state:'visible'});
+      await pendingPage.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+      const staleFocus=await pendingPage.evaluate(()=>{
+        const frame=document.querySelector('iframe[data-frame-key="e02"]');
+        return document.activeElement===frame&&frame?.contentDocument?.activeElement===frame.contentDocument.querySelector('button[data-a="begin"]');
+      });
+      assert.equal(staleFocus,false,'a keyboard focus request is cancelled after a quick leave-and-return by scene navigation');
+    }finally{
+      releaseE02();
+      await pendingContext.unroute('**/*').catch(()=>{});
+      await pendingContext.close();
+    }
+
+    // Keyboard entry into E02 at the short-landscape Alpha viewport uses the
+    // completed local E01 save earned by this real child-operated journey.
+    await page.setViewportSize({width:568,height:320});
+    const e01Next=e01.getByRole('link',{name:'Continue to Episode 2 · Riverside →',exact:true});
+    assert.notEqual(await tabTo(e01Next),-1,'E01 chapter handoff is reachable by Tab');
+    const e01NextFocus=await focusGeometry(e01Next);
+    assert.ok(e01NextFocus.focusVisible&&e01NextFocus.box&&e01NextFocus.box.x>=0&&
+      e01NextFocus.box.y>=0&&e01NextFocus.box.x+e01NextFocus.box.width<=568&&
+      e01NextFocus.box.y+e01NextFocus.box.height<=320,
+    'E01 chapter handoff has visible keyboard focus inside the 568×320 viewport: '+JSON.stringify(e01NextFocus));
+    await page.keyboard.press('Enter');
     await ready(2,'e02');
     const e02=frame('e02');
-    assert.equal(await e02.getByRole('button',{name:'Begin Riverside adventure'}).count(),1);
-    await e02.getByRole('button',{name:'Begin Riverside adventure'}).click();
+    const beginE02=e02.getByRole('button',{name:'Begin Riverside adventure',exact:true});
+    await beginE02.waitFor({state:'visible'});
+    await page.waitForFunction(()=>{
+      const frame=document.querySelector('iframe[data-frame-key="e02"]');
+      return document.activeElement===frame&&frame?.contentDocument?.querySelector('button[data-a="begin"]')===frame.contentDocument.activeElement;
+    },{timeout:5000});
+    const beginFocus=await focusGeometry(beginE02);
+    assert.ok(beginFocus.focusVisible&&beginFocus.box&&beginFocus.box.x>=0&&beginFocus.box.y>=0&&
+      beginFocus.box.x+beginFocus.box.width<=568&&beginFocus.box.y+beginFocus.box.height<=320,
+    'keyboard handoff focuses the visible E02 Begin action inside the 568×320 viewport: '+JSON.stringify(beginFocus));
+    await page.keyboard.press('Enter');
+    const firstE02Line=e02.locator('[data-line]').first();
+    await firstE02Line.waitFor({state:'visible'});
+    assert.equal((await firstE02Line.innerText()).trim(),'Milo and his friends have a new place to visit.');
+    const firstContinue=e02.getByRole('button',{name:'Continue',exact:true});
+    await firstContinue.waitFor({state:'visible'});
+    assert.notEqual(await tabTo(firstContinue),-1,'the first E02 reading control is keyboard reachable');
+    const continueFocus=await focusGeometry(firstContinue);
+    assert.ok(continueFocus.focusVisible&&continueFocus.box&&continueFocus.box.x>=0&&continueFocus.box.y>=0&&
+      continueFocus.box.x+continueFocus.box.width<=568&&continueFocus.box.y+continueFocus.box.height<=320,
+    'the first E02 reading control has visible focus inside the 568×320 viewport: '+JSON.stringify(continueFocus));
+    const firstLineId=await firstE02Line.getAttribute('data-line');
+    await page.keyboard.press('Enter');
+    await e02.locator(`[data-line]:not([data-line="${firstLineId}"])`).first().waitFor({state:'visible'});
+    await page.setViewportSize({width:1366,height:900});
     await finishChapter(e02);
     await e02.getByRole('button',{name:'Go to public lookout',exact:true}).click();
     await finishChapter(e02);
@@ -212,21 +334,62 @@ try{
     assert.doesNotMatch(e04Chronicle,/19\d{2}|20\d{2}|because the garden moved/i,
       'the script model cannot invent years or explain the route change');
     await e04.locator('[data-focus-key="finish"]').click();
-    await e04.getByText('Draft timeline complete. This does not unlock another episode.').waitFor();
-    assert.equal(await e04.locator('a[href*="e05"]').count(),0);
+    await e04.getByText('Draft timeline complete. This does not unlock production episodes.').waitFor();
+    assert.equal(await e04.locator('a[href*="e05-scene"]').count(),1,
+      'the replay-earned Alpha link appears only after completing the fictional E04 draft');
     assert.deepEqual(await page.locator('iframe[data-frame-key="e02"]').evaluate((element,key)=>
       JSON.parse(element.contentWindow.localStorage.getItem(key)),e02SaveKey),e02Stored,
       'E04 draft completion cannot rewrite the E02 save');
     assert.deepEqual(await page.locator('iframe[data-frame-key="e03"]').evaluate((element,key)=>
       JSON.parse(element.contentWindow.localStorage.getItem(key)),e03SaveKey),e03Stored,
       'E04 draft completion cannot rewrite the E03 save');
-    // The ordered alpha shell can continue to E05 without pretending its
-    // preview-navigation control is a canonical unlock or E04 source handoff.
-    await page.locator('#next-scene').click();
+    // The child uses the in-scene replay-earned link. The launcher Next control
+    // remains preview navigation and cannot supply this story context.
+    await e04.locator('.e04-alpha-handoff').click();
     await ready(5,'e05');
     const e05=frame('e05');
     await e05.getByRole('heading',{name:'E05 — The Station with No Trains'}).waitFor();
+    assert.equal(await e05.locator('#e04-alpha-arrival').isVisible(),true,
+      'E05 receives the replay-checked E04 question inside the story scene');
+    const arrivalRecall=e05.locator('#e04-alpha-recall');
+    assert.equal(await arrivalRecall.evaluate(el=>el.open),false,'source recap starts collapsed');
+    await arrivalRecall.locator('summary').click();
+    assert.equal(await arrivalRecall.evaluate(el=>el.open),true);
+    assert.match(await e05.locator('#e04-alpha-note').innerText(),/Market coordinator:.*Garden resident:.*undated memory/);
+    assert.match(await e05.locator('#e04-alpha-note').innerText(),/Version 1.*Version 2.*photo stays Not sure yet/);
+    await arrivalRecall.locator('summary').click();
+    assert.equal(await arrivalRecall.evaluate(el=>el.open),false);
     assert.match(await e05.locator('.notice').first().innerText(),/AUTHORING ONLY.*no approved entry permission.*E04 canonical checkpoint/i);
+    assert.match(await e05.locator('#guard').innerText(),/Production E05 LOCKED/);
+
+    // A parent reload and scene revisit recover only a currently replay-valid
+    // Alpha handoff from isolated storage. Restarting E05 itself keeps that
+    // valid incoming question, while resetting E02 invalidates it on revisit.
+    const e05Restart=await e05.getByRole('button',{name:'Restart E05 paper scene'}).count();
+    assert.equal(e05Restart,1);
+    await e05.getByRole('button',{name:'Restart E05 paper scene'}).click();
+    assert.equal(await e05.locator('#e04-alpha-arrival').isVisible(),true);
+    await page.reload();
+    await ready(1,'e01');
+    await page.locator('#scene-steps [data-slot="5"]').click();
+    await ready(5,'e05');
+    assert.equal(await e05.locator('#e04-alpha-arrival').isVisible(),true,
+      'reload and revisit retain the handoff only while E02/E03/E04 still replay');
+    await page.locator('#scene-steps [data-slot="2"]').click();
+    await ready(2,'e02');
+    const e02ResetFrame=frame('e02');
+    await e02ResetFrame.locator('[data-a="reset-prompt"]').click();
+    await e02ResetFrame.getByRole('button',{name:'Clear E02 and restart',exact:true}).click();
+    assert.equal(await page.locator('iframe[data-frame-key="e02"]').evaluate((element,key)=>
+      element.contentWindow.localStorage.getItem(key),e02SaveKey),null);
+    await page.locator('#scene-steps [data-slot="5"]').click();
+    await ready(5,'e05');
+    await page.waitForFunction(()=>{
+      const frame=document.querySelector('iframe[data-frame-key="e05"]');
+      return frame?.contentDocument?.querySelector('#e04-alpha-arrival')?.hidden===true;
+    });
+    assert.equal(await e05.locator('#e04-alpha-arrival').isVisible(),false,
+      'upstream E02 reset revokes an already loaded Alpha arrival on E05 revisit');
     assert.match(await e05.locator('#guard').innerText(),/Production E05 LOCKED/);
     const outsideAfter=await context.newPage();
     await outsideAfter.goto(otherOrigin+'/');

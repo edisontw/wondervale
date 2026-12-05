@@ -1,3 +1,5 @@
+import {ALPHA_E05_E06_KEY,buildAlphaChronicle,recordAlphaStationTransfer} from './alpha-chronicle.mjs';
+
 const scenes=[
   {slot:1,episode:'E01',title:'The Map Behind the Board',url:'../',frameKey:'e01'},
   {slot:2,episode:'E02',title:'The Bridge That Stops',url:'../e02/',frameKey:'e02',blockedHeading:'Riverside is next'},
@@ -16,7 +18,9 @@ const $=id=>document.getElementById(id);
 const stepNav=$('scene-steps');
 const frameHost=$('scene-frame');
 const frames=new Map();
+const reviewObservers=new WeakMap();
 let current=0;
+let pendingSceneFocusCancel=null;
 const opened=new Set();
 
 for(const scene of scenes){
@@ -38,9 +42,12 @@ function frameFor(scene,initialUrl=null){
   frame.dataset.frameKey=scene.frameKey;
   frame.addEventListener('load',()=>{
     try{if(frame.contentWindow.location.href==='about:blank')return;}catch{return;}
+    if(frame.dataset.frameKey==='e01')frame.contentDocument?.documentElement?.classList.add('alpha-preview');
     frame.dataset.loaded='true';
     frame.dataset.loadCount=String(Number(frame.dataset.loadCount||0)+1);
     bindSceneLinks(frame);
+    observeE11Review(frame);
+    refreshAlphaChronicle();
   });
   frame.hidden=true;
   frameHost.append(frame);
@@ -59,6 +66,47 @@ function sceneAt(href){
   return index<0?null:{index,scene:scenes[index],url};
 }
 
+function focusE02Begin(frame){
+  let observer,timer,loadListener,cancelled=false;
+  const stop=()=>{
+    if(cancelled)return;
+    cancelled=true;
+    observer?.disconnect();
+    clearTimeout(timer);
+    if(loadListener)frame.removeEventListener('load',loadListener);
+    if(pendingSceneFocusCancel===stop)pendingSceneFocusCancel=null;
+  };
+  pendingSceneFocusCancel=stop;
+  const focus=()=>{
+    if(cancelled)return true;
+    if(frame.hidden||scenes[current]?.frameKey!=='e02'){stop();return true;}
+    if(frame.dataset.loaded!=='true')return false;
+    try{
+      const button=frame.contentDocument?.querySelector('button[data-a="begin"]');
+      if(!button)return false;
+      stop();button.focus();return true;
+    }catch{stop();return true;}
+  };
+  const start=()=>{
+    if(focus())return;
+    try{
+      observer=new MutationObserver(focus);
+      observer.observe(frame.contentDocument.documentElement,{childList:true,subtree:true});
+      timer=setTimeout(stop,10000);
+    }catch{stop();}
+  };
+  if(frame.dataset.loaded==='true')start();
+  else{
+    loadListener=()=>{
+      if(frame.dataset.loaded!=='true')return;
+      frame.removeEventListener('load',loadListener);
+      loadListener=null;
+      start();
+    };
+    frame.addEventListener('load',loadListener);
+  }
+}
+
 function bindSceneLinks(frame){
   try{
     const doc=frame.contentDocument;
@@ -72,9 +120,97 @@ function bindSceneLinks(frame){
       const destination=sceneAt(link.href);
       if(!destination||destination.scene.frameKey===frame.dataset.frameKey)return;
       event.preventDefault();event.stopPropagation();
+      const keyboardE01Handoff=event.detail===0&&frame.dataset.frameKey==='e01'&&
+        destination.scene.frameKey==='e02';
+      if(frame.dataset.frameKey==='e05'&&destination.scene.frameKey==='e06'){
+        recordAlphaStationTransfer(localStorage,frame.contentWindow.location.hash,destination.url.hash);
+      }
       show(destination.index,destination.url.href);
+      if(keyboardE01Handoff)focusE02Begin(frames.get('e02'));
     },true);
   }catch{}
+}
+
+function observeE11Review(frame){
+  if(frame.dataset.frameKey!=='e11')return;
+  // An iframe survives navigation, but its document and observed nodes do not.
+  reviewObservers.get(frame)?.disconnect();
+  reviewObservers.delete(frame);
+  try{
+    const doc=frame.contentDocument;
+    const chronicle=doc?.getElementById('chronicle');
+    const returnLink=doc?.getElementById('e10-return');
+    if(!chronicle||!returnLink)return;
+    const reviewControls=doc.getElementById('review-controls');
+    if(reviewControls&&doc.body&&!doc.getElementById('alpha-parent-nav-skip')){
+      const style=doc.createElement('style');
+      style.textContent='.alpha-parent-nav-skip{position:fixed;top:.5rem;left:.5rem;z-index:2147483647;transform:translateY(calc(-100% - 1rem))}.alpha-parent-nav-skip:focus-visible{transform:translateY(0);outline:3px solid #a56815;outline-offset:2px}';
+      doc.head.append(style);
+      const skip=doc.createElement('button');
+      skip.id='alpha-parent-nav-skip';
+      skip.type='button';
+      skip.className='alpha-parent-nav-skip';
+      skip.textContent='Skip to Alpha scene navigation';
+      skip.addEventListener('click',()=>{
+        if(scenes[current]?.frameKey==='e11'&&frames.get('e11')===frame){
+          const previous=$('previous-scene');
+          previous.dataset.alphaKeyboardFocus='true';
+          previous.focus();
+          const clearFocusMarker=()=>{
+            delete previous.dataset.alphaKeyboardFocus;
+            previous.removeEventListener('blur',clearFocusMarker);
+          };
+          previous.addEventListener('blur',clearFocusMarker);
+        }
+      });
+      // A conventional skip link comes first in the E11 tab order, but is
+      // never auto-focused and leaves the child in control until activated.
+      doc.body.prepend(skip);
+    }
+    const observer=new MutationObserver(()=>refreshAlphaChronicle());
+    observer.observe(chronicle,{childList:true,characterData:true,subtree:true});
+    observer.observe(returnLink,{attributes:true,attributeFilter:['href','hidden']});
+    reviewObservers.set(frame,observer);
+  }catch{}
+}
+
+function currentE10ReturnReplay(frame){
+  if(!frame||frame.hidden||frame.dataset.loaded!=='true')return null;
+  try{
+    const doc=frame.contentDocument;
+    const link=doc?.getElementById('e10-return');
+    if(!link||link.hidden||!link.hasAttribute('href')||!link.isConnected||
+       link.getClientRects().length===0)return null;
+    const target=new URL(link.href,frame.contentWindow.location.href);
+    const expected=new URL('../e10-scene/',frame.contentWindow.location.href);
+    if(target.origin!==location.origin||target.pathname!==expected.pathname||
+       target.search!==expected.search||!target.hash.startsWith('#paper-loop='))return null;
+    return target.hash;
+  }catch{return null;}
+}
+
+function refreshAlphaChronicle(){
+  const panel=$('alpha-chronicle');
+  if(scenes[current]?.frameKey!=='e11'){
+    panel.hidden=true;
+    return;
+  }
+  const frame=frames.get('e11');
+  try{
+    const hash=currentE10ReturnReplay(frame);
+    const ledger=hash&&buildAlphaChronicle(localStorage,
+      localStorage.getItem(ALPHA_E05_E06_KEY),hash);
+    panel.hidden=!ledger;
+    if(!ledger)return;
+    $('alpha-chronicle-source').textContent='E02/E03 prerequisites replay-checked for this local handoff; E04–E11 remain fictional PAPER and do not write Canon.';
+    const list=$('alpha-chronicle-entries');
+    list.replaceChildren();
+    for(const entry of ledger.entries){
+      const item=document.createElement('li');
+      item.textContent=entry.scene+': '+entry.text;
+      list.append(item);
+    }
+  }catch{panel.hidden=true;}
 }
 
 function loadEntry(frame,href){
@@ -100,6 +236,8 @@ function isStillBlocked(scene,frame){
 }
 
 function show(index,entryUrl=null){
+  pendingSceneFocusCancel?.();
+  pendingSceneFocusCancel=null;
   current=Math.max(0,Math.min(scenes.length-1,index));
   const scene=scenes[current];
   opened.add(current);
@@ -128,9 +266,32 @@ function show(index,entryUrl=null){
     else button.removeAttribute('aria-current');
     button.dataset.opened=String(opened.has(slot-1));
   }
+  if(scene.frameKey==='e05'){
+    frame.contentWindow.postMessage({type:'wondervale-alpha-activate'},location.origin);
+  }
+  refreshAlphaChronicle();
   document.title=`Wondervale · ${scene.episode} ${scene.title} · Season 1 Alpha`;
 }
 
 $('previous-scene').addEventListener('click',()=>show(current-1));
 $('next-scene').addEventListener('click',()=>show(current+1));
+window.addEventListener('storage',refreshAlphaChronicle);
+const restartBoundaries=new Map([
+  ['wondervale-alpha-e07-restart',{frameKey:'e07',slot:8}],
+  ['wondervale-alpha-e08-restart',{frameKey:'e08',slot:9}],
+  ['wondervale-alpha-e09-restart',{frameKey:'e09',slot:10}],
+  ['wondervale-alpha-e10-restart',{frameKey:'e10',slot:11}]
+]);
+window.addEventListener('message',event=>{
+  const boundary=restartBoundaries.get(event.data?.type);
+  if(event.origin!==location.origin||!boundary)return;
+  const source=frames.get(boundary.frameKey);
+  if(!source||event.source!==source.contentWindow)return;
+  for(const scene of scenes){
+    if(scene.slot<=boundary.slot)continue;
+    const downstream=frames.get(scene.frameKey);
+    if(downstream)loadEntry(downstream,entryUrlFor(scene));
+  }
+  refreshAlphaChronicle();
+});
 show(0);

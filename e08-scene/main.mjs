@@ -19,6 +19,12 @@ let linkedE09=memoryHill?.e09||hillIncoming?.e09||null;
 let selectedHillQuestion=null; // UI focus only; never a replay/approval flag.
 let approach={layout:'first',view:'first',pins:[]},shadow=freshShadow();
 const linkedE04=lantern?.e04||null,linkedE05=lantern?.e05||null;
+function replaceRestartEntry(){
+ let fragment=linkedE04&&linkedE05&&linkedE06&&linkedE07?
+  encodeMemoryLantern(linkedE04,linkedE05,linkedE06,linkedE07,state)||'':'';
+ if(!fragment&&linkedE07)fragment=encodeStepsTransfer(linkedE07,state,linkedE06)||'';
+ history.replaceState(null,'',location.pathname+location.search+fragment);
+}
 const $=id=>document.getElementById(id);
 const a=(type,key,value)=>({scene:'story',action:key?{type,[key]:value}:{type}});
 const n=type=>({scene:'nav',type});
@@ -48,16 +54,41 @@ const rows=[
 const groups={'walk-controls':rows.slice(0,4),'inspect-controls':rows.slice(4,9),
  'lamp-controls':rows.slice(9,11),'observe-controls':rows.slice(11,14),
  'trace-controls':rows.slice(14,17),'nav-controls':rows.slice(17)};
+function focusNextWalkAnchor(fromAnchor){
+ const anchors=[...document.querySelectorAll('button[data-anchor]')];
+ const index=anchors.findIndex(button=>button.dataset.anchor===fromAnchor);
+ const ordered=index<0?anchors:[...anchors.slice(index+1),...anchors.slice(0,index+1)];
+ ordered.find(button=>!button.disabled)?.focus();
+}
 for(const [host,items] of Object.entries(groups))for(const [key,label,action] of items){
  const b=document.createElement('button');b.type='button';b.dataset.key=key;b.textContent=label;
- b.addEventListener('click',()=>{if(key==='undo'){const previous=rewind(state);if(previous){state=previous;linkedE09=null;selectedHillQuestion=null;approach={layout:'first',view:'first',pins:[]};shadow=freshShadow();}render();return;}if(action.scene==='nav'&&action.type==='restart'){linkedE09=null;selectedHillQuestion=null;approach={layout:'first',view:'first',pins:[]};shadow=freshShadow();}state=dispatch(state,action);render();});$(host).append(b);
+ b.addEventListener('click',event=>{
+  const continueKeyboardWalk=event.detail===0&&action?.scene==='story'&&action.action?.type==='walk';
+  const fromAnchor=action?.action?.anchor;
+  if(key==='undo'){
+   const previous=rewind(state);
+   if(previous){state=previous;linkedE09=null;selectedHillQuestion=null;approach={layout:'first',view:'first',pins:[]};shadow=freshShadow();}
+   render();return;
+  }
+  const restarted=action.scene==='nav'&&action.type==='restart';
+  if(restarted){linkedE09=null;selectedHillQuestion=null;approach={layout:'first',view:'first',pins:[]};shadow=freshShadow();}
+  state=dispatch(state,action);
+  if(restarted)replaceRestartEntry();
+  render();
+  if(continueKeyboardWalk)focusNextWalkAnchor(fromAnchor);
+  if(restarted&&window.parent!==window)
+   window.parent.postMessage({type:'wondervale-alpha-e08-restart'},location.origin);
+ });$(host).append(b);
 }
 // The visible viewpoint targets share the existing strict story action; no teleport or parallel state.
 for(const button of document.querySelectorAll('button[data-anchor]')){
- button.addEventListener('click',()=>{
-  const action=a('walk','anchor',button.dataset.anchor);
+ button.addEventListener('click',event=>{
+  const fromAnchor=button.dataset.anchor;
+  const continueKeyboardWalk=event.detail===0;
+  const action=a('walk','anchor',fromAnchor);
   if(!can(state,action))return;
   state=dispatch(state,action);render();
+  if(continueKeyboardWalk)focusNextWalkAnchor(fromAnchor);
  });
 }
 for(const button of document.querySelectorAll('[data-approach]')){

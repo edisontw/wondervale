@@ -47,8 +47,12 @@ try{
     assert.ok(await frame.locator('button').count()>0,scene.id+' interactive controls present');
     if(scene.id==='e06-lower'){
       assert.match(await page.locator('#status').innerText(),/First complete Current Garden/);
-      assert.ok(await frame.getByRole('button',{name:'Walk to Lower Garden'}).count()>0,
+      const lowerGate=frame.getByRole('button',{name:'Walk to Lower Garden'});
+      await lowerGate.waitFor({timeout:15000});
+      assert.ok(await lowerGate.count()>0,
        'Lower Garden has in-lab gate, not menu unlock');
+      assert.equal(await lowerGate.isDisabled(),true,
+       'selecting Lower Garden in the index must not bypass its in-lab prerequisite');
     }
     assert.equal(await page.evaluate(()=>localStorage.getItem('lab-sentinel')),'untouched');
     report.push({viewport:v.label,scene:scene.id,route:scene.route,smoke:'PASS'});
