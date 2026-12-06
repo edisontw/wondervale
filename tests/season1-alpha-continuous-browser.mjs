@@ -25,6 +25,12 @@ try{
       assert.equal(await action.isDisabled(),false,key);
       await action.click();
     };
+    const keyboardHit=async(root,key)=>{
+      const action=root.locator(`[data-key="${key}"]`);
+      assert.equal(await action.isDisabled(),false,key);
+      await action.focus();
+      await page.keyboard.press('Enter');
+    };
 
     const e05=frame('e05');
     await open(5,'e05');
@@ -110,13 +116,30 @@ try{
     const e08=frame('e08');
     for(const key of ['start','inspect-brackets','inspect-boundary','inspect-a','lamp-a','walk-landing',
       'inspect-b','lamp-b','walk-base','observe','walk-landing','walk-side','observe','compare',
-      'inspect-plate','finish'])await hit(e08,key);
-    await e08.locator('#e09-transfer').click();
+      'inspect-plate','finish'])await keyboardHit(e08,key);
+    await e08.locator('#e09-transfer').focus();
+    await page.keyboard.press('Enter');
     await open(10,'e09');
     const e09=frame('e09');
+    const e09Start=e09.locator('#start');
+    assert.equal(await page.locator('iframe[data-frame-key="e09"]').evaluate(iframe=>iframe===document.activeElement),true,
+      'keyboard E08 handoff moves focus into the visible E09 frame');
+    assert.equal(await e09Start.evaluate(button=>button===document.activeElement),true,
+      'keyboard E08 handoff focuses E09’s first action');
+    const e09StartBounds=await e09Start.evaluate(button=>{
+      const rect=button.getBoundingClientRect();
+      return {top:rect.top,bottom:rect.bottom,viewportHeight:innerHeight};
+    });
+    assert.ok(e09StartBounds.top>=0&&e09StartBounds.bottom<=e09StartBounds.viewportHeight,
+      `E09’s first action is visible at ${viewportTag}: ${JSON.stringify(e09StartBounds)}`);
+    assert.equal(await e09Start.isEnabled(),true,'E09’s first action is available by keyboard');
+    await page.keyboard.press('Enter');
+    assert.match(await e09.locator('#dialogue').innerText(),/Nia: The old way is CLOSED\. Milo, look from safe ground\./,
+      'Enter begins E09’s safe PAPER survey');
+    assert.equal(await e09Start.isDisabled(),true,'the first E09 action was performed');
     assert.match(await e09.locator('#lantern-context').innerText(),/SAME marks looked different/);
     assert.match(await e09.locator('#lantern-context').innerText(),/CLOSED hill/);
-    for(const key of ['start','inspect-entry_note','walk-signpost','inspect-boundary_sign',
+    for(const key of ['inspect-entry_note','walk-signpost','inspect-boundary_sign',
       'walk-fence_view','walk-upper_closed','inspect-disturbed_ground','walk-signpost',
       'walk-lower_bend','inspect-runoff_marks','walk-overlook','inspect-distant_symbol'])await hit(e09,key);
     await e09.locator('[data-sightline-select="light"]').click();

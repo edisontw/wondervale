@@ -107,6 +107,47 @@ function focusE02Begin(frame){
   }
 }
 
+function focusE09Begin(frame){
+  let observer,timer,loadListener,cancelled=false;
+  const stop=()=>{
+    if(cancelled)return;
+    cancelled=true;
+    observer?.disconnect();
+    clearTimeout(timer);
+    if(loadListener)frame.removeEventListener('load',loadListener);
+    if(pendingSceneFocusCancel===stop)pendingSceneFocusCancel=null;
+  };
+  pendingSceneFocusCancel=stop;
+  const focus=()=>{
+    if(cancelled)return true;
+    if(frame.hidden||scenes[current]?.frameKey!=='e09'){stop();return true;}
+    if(frame.dataset.loaded!=='true')return false;
+    try{
+      const button=frame.contentDocument?.querySelector('#start');
+      if(!button)return false;
+      stop();button.focus();return true;
+    }catch{stop();return true;}
+  };
+  const start=()=>{
+    if(focus())return;
+    try{
+      observer=new MutationObserver(focus);
+      observer.observe(frame.contentDocument.documentElement,{childList:true,subtree:true});
+      timer=setTimeout(stop,10000);
+    }catch{stop();}
+  };
+  if(frame.dataset.loaded==='true')start();
+  else{
+    loadListener=()=>{
+      if(frame.dataset.loaded!=='true')return;
+      frame.removeEventListener('load',loadListener);
+      loadListener=null;
+      start();
+    };
+    frame.addEventListener('load',loadListener);
+  }
+}
+
 function bindSceneLinks(frame){
   try{
     const doc=frame.contentDocument;
@@ -122,11 +163,14 @@ function bindSceneLinks(frame){
       event.preventDefault();event.stopPropagation();
       const keyboardE01Handoff=event.detail===0&&frame.dataset.frameKey==='e01'&&
         destination.scene.frameKey==='e02';
+      const keyboardE08Handoff=event.detail===0&&frame.dataset.frameKey==='e08'&&
+        destination.scene.frameKey==='e09';
       if(frame.dataset.frameKey==='e05'&&destination.scene.frameKey==='e06'){
         recordAlphaStationTransfer(localStorage,frame.contentWindow.location.hash,destination.url.hash);
       }
       show(destination.index,destination.url.href);
       if(keyboardE01Handoff)focusE02Begin(frames.get('e02'));
+      if(keyboardE08Handoff)focusE09Begin(frames.get('e09'));
     },true);
   }catch{}
 }
