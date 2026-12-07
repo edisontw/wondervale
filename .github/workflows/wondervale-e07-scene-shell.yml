@@ -42,6 +42,7 @@ jobs:
           node --check tests/season1-e06-e07-world-callback-browser.mjs
           node --check authoring-labs/e06-e07-scene-transfer.mjs
           node --check tests/season1-e07-scene-shell-browser.mjs
+          node --check tests/season1-e07-scene-shell-keyboard-browser.mjs
           node --check tests/season1-e07-restart-reload-browser.mjs
           node --check authoring-labs/e07-e08-scene-transfer.mjs
           node --check tests/season1-e07-e08-scene-transfer-browser.mjs
@@ -69,6 +70,7 @@ jobs:
           done
           if [ "$ready" -ne 1 ]; then cat /tmp/e07-scene-server.log >&2; exit 1; fi
           node tests/season1-e07-scene-shell-browser.mjs
+          node tests/season1-e07-scene-shell-keyboard-browser.mjs
           TEST_BASE_URL=http://127.0.0.1:4173 node tests/season1-e07-restart-reload-browser.mjs
           node tests/season1-e07-e08-scene-transfer-browser.mjs
           node tests/season1-e06-e07-world-callback-browser.mjs
