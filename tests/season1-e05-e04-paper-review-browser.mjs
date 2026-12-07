@@ -5,6 +5,10 @@ import {sevenSceneUpstream} from './fixtures/season1-e04-e09-paper.mjs';
 import {encodeMemoryStationGardenTransfer} from '../authoring-labs/e04-e06-scene-transfer.mjs';
 
 const base=process.env.TEST_BASE_URL||'http://127.0.0.1:4174';
+const previewBase=(process.env.TEST_PREVIEW_BASE_URL||base+'/preview').replace(/\/+$/,'');
+const previewPath=new URL(previewBase).pathname.replace(/\/+$/,'');
+assert.equal(new URL(previewBase).origin,new URL(base).origin,'preview mount must stay same-origin');
+assert.equal(previewPath,'/preview','preview package is mounted at /preview');
 const upstream=sevenSceneUpstream();
 const fragment=encodeMemoryStationGardenTransfer(upstream.e04,upstream.e05,upstream.e06);
 assert.ok(fragment,'repository fixture must produce replay-valid E04/E05/E06 history');
@@ -76,43 +80,39 @@ try{
  assert.equal(await direct.locator('#station-memory').innerText(),'');
  await direct.close();
 
- // The same independent package may be mounted below a same-origin path prefix.
- // Keep the browser URL under /preview/ while serving the exact root files.
+ // The independent package is also served as real files below /preview/.
  const mounted=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+ const mountedExternal=[];
  try{
-  await mounted.route('**/preview/**',async route=>{
-   const target=new URL(route.request().url());
-   target.pathname=target.pathname.replace(/^\/preview(?=\/)/,'');
-   const upstream=await fetch(target.href);
-   const headers=Object.fromEntries(upstream.headers.entries());
-   delete headers['content-length'];delete headers['content-encoding'];
-   await route.fulfill({status:upstream.status,headers,body:Buffer.from(await upstream.arrayBuffer())});
+  mounted.on('request',request=>{
+   if(new URL(request.url()).origin!==new URL(previewBase).origin)mountedExternal.push(request.url());
   });
   const preview=await mounted.newPage();
-  await preview.goto(base+'/preview/e06-scene/'+fragment,{waitUntil:'domcontentloaded'});
+  await preview.goto(previewBase+'/e06-scene/'+fragment,{waitUntil:'domcontentloaded'});
   await preview.locator('#e05-return').waitFor({state:'visible'});
   await preview.locator('#e05-return').tap();
   await preview.locator('#e04-return').waitFor({state:'visible'});
   await preview.locator('#e04-return').tap();
   await preview.locator('#review').waitFor({state:'visible'});
-  assert.equal(new URL(preview.url()).pathname,'/preview/season-alpha/e04-paper-review.html');
-  assert.equal(new URL(await preview.evaluate(()=>document.referrer)).pathname,'/preview/e05-scene/');
+  assert.equal(new URL(preview.url()).pathname,previewPath+'/season-alpha/e04-paper-review.html');
+  assert.equal(new URL(await preview.evaluate(()=>document.referrer)).pathname,previewPath+'/e05-scene/');
   assert.equal(await preview.locator('#station-memory').innerText(),'I remember a way to the station.');
-  await preview.goto(base+'/preview/e05-scene/index.html'+fragment,{waitUntil:'domcontentloaded'});
+  await preview.goto(previewBase+'/e05-scene/index.html'+fragment,{waitUntil:'domcontentloaded'});
   await preview.locator('#e04-return').waitFor({state:'visible'});
   await preview.locator('#e04-return').tap();
   await preview.locator('#review').waitFor({state:'visible'});
-  assert.equal(new URL(await preview.evaluate(()=>document.referrer)).pathname,'/preview/e05-scene/index.html');
+  assert.equal(new URL(await preview.evaluate(()=>document.referrer)).pathname,previewPath+'/e05-scene/index.html');
   await preview.locator('#e05-independent').tap();
   await preview.locator('#e04-return').waitFor({state:'visible'});
   await preview.locator('#e04-return').evaluate((link,href)=>{link.href=href;},
-   base+'/preview/season-alpha/e04-paper-review.html#paper-memory-station-garden=invalid');
+   previewBase+'/season-alpha/e04-paper-review.html#paper-memory-station-garden=invalid');
   await preview.locator('#e04-return').tap();
   await preview.locator('#blocked').waitFor({state:'visible'});
   assert.equal(await preview.locator('#review').isVisible(),false,
    'same-origin E05 referrer does not bypass malformed replay validation under /preview');
   assert.equal(await preview.locator('#station-memory').innerText(),'');
   assert.deepEqual(await preview.evaluate(()=>({local:localStorage.length,session:sessionStorage.length})),{local:0,session:0});
+  assert.deepEqual(mountedExternal,[],'browser runtime requests stay on the isolated staging origin');
  }finally{await mounted.close();}
  console.log('E05→read-only E04 PAPER→E05 Chromium PASS; invalid/direct handoffs blocked; no storage or authoring UI');
 }finally{await browser.close();}

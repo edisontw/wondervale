@@ -16,6 +16,7 @@ on:
       - 'tests/season1-e04-e06-scene-transfer*'
       - 'tests/season1-e05-e04-paper-review-browser.mjs'
       - 'season-alpha/e04-paper-review.html'
+      - 'scripts/stage_e04_e05_e06_paper_preview.py'
       - '.github/workflows/wondervale-e04-e06-scene-transfer.yml'
   push:
     branches: [main]
@@ -34,6 +35,7 @@ on:
       - 'tests/season1-e04-e06-scene-transfer*'
       - 'tests/season1-e05-e04-paper-review-browser.mjs'
       - 'season-alpha/e04-paper-review.html'
+      - 'scripts/stage_e04_e05_e06_paper_preview.py'
 permissions:
   contents: read
 jobs:
@@ -75,7 +77,11 @@ jobs:
           set -euo pipefail
           python3 -m http.server 4173 --bind 127.0.0.1 --directory . >/tmp/e04-e06-paper-server.log 2>&1 &
           pid=$!
-          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          cleanup() {
+            kill "$pid" 2>/dev/null || true
+            wait "$pid" 2>/dev/null || true
+          }
+          trap cleanup EXIT
           ready=0
           for i in $(seq 1 40); do
             if curl -fsS http://127.0.0.1:4173/authoring-labs/arc1-memory-station-handoff.html >/dev/null; then ready=1; break; fi
@@ -84,6 +90,52 @@ jobs:
           done
           if [ "$ready" -ne 1 ]; then cat /tmp/e04-e06-paper-server.log >&2; exit 1; fi
           node tests/season1-e04-e06-scene-transfer-browser.mjs
-          TEST_BASE_URL=http://127.0.0.1:4173 node tests/season1-e05-e04-paper-review-browser.mjs
           node tests/season1-arc1-memory-station-handoff-browser.mjs
           node tests/season1-e05-e06-scene-transfer-browser.mjs
+
+      - name: Isolated E04 review package at root and /preview
+        run: |
+          set -euo pipefail
+          stage_root=$(mktemp -d "${RUNNER_TEMP}/wondervale-e04-review.XXXXXX")
+          server_pid=''
+          cleanup() {
+            if [ -n "$server_pid" ]; then
+              kill "$server_pid" 2>/dev/null || true
+              wait "$server_pid" 2>/dev/null || true
+            fi
+            rm -rf "$stage_root"
+          }
+          trap cleanup EXIT
+
+          python3 scripts/stage_e04_e05_e06_paper_preview.py "$stage_root/site" --with-preview
+          file_count=$(find "$stage_root/site" -type f | wc -l)
+          [ "$file_count" -eq 76 ]
+          [ ! -e "$stage_root/site/.git" ]
+          [ ! -e "$stage_root/site/tests" ]
+          [ ! -e "$stage_root/site/authoring-labs/arc1-memory-station-handoff.html" ]
+
+          python3 -m http.server 4174 --bind 127.0.0.1 --directory "$stage_root/site" >/tmp/e04-e05-paper-preview-server.log 2>&1 &
+          server_pid=$!
+          ready=0
+          for i in $(seq 1 40); do
+            if ! kill -0 "$server_pid" 2>/dev/null; then break; fi
+            root_entry=$(curl -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:4174/e06-scene/index.html 2>/dev/null || true)
+            preview_entry=$(curl -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:4174/preview/e06-scene/index.html 2>/dev/null || true)
+            root_review=$(curl -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:4174/season-alpha/e04-paper-review.html 2>/dev/null || true)
+            preview_review=$(curl -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:4174/preview/season-alpha/e04-paper-review.html 2>/dev/null || true)
+            root_authoring=$(curl -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:4174/authoring-labs/arc1-memory-station-handoff.html 2>/dev/null || true)
+            preview_authoring=$(curl -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:4174/preview/authoring-labs/arc1-memory-station-handoff.html 2>/dev/null || true)
+            if [ "$root_entry" = 200 ] && [ "$preview_entry" = 200 ] &&
+               [ "$root_review" = 200 ] && [ "$preview_review" = 200 ] &&
+               [ "$root_authoring" = 404 ] && [ "$preview_authoring" = 404 ]; then
+              ready=1
+              break
+            fi
+            sleep 0.25
+          done
+          if [ "$ready" -ne 1 ]; then cat /tmp/e04-e05-paper-preview-server.log >&2; exit 1; fi
+          kill -0 "$server_pid"
+          echo "Isolated staging server PID $server_pid ready: root and /preview entries=200; authoring UI=404"
+          TEST_BASE_URL=http://127.0.0.1:4174 \
+            TEST_PREVIEW_BASE_URL=http://127.0.0.1:4174/preview \
+            node tests/season1-e05-e04-paper-review-browser.mjs
