@@ -2,7 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as E10 from '../authoring-labs/unnamed-story-model.mjs';
 import * as E11 from '../engine/s01e11-authoring-prototype.mjs';
-import {encodeLoopTransfer,decodeLoopTransfer} from '../authoring-labs/e10-e11-scene-transfer.mjs';
+import * as RuntimeTransfer from '../e10-scene/e10-e11-scene-transfer.mjs';
+import * as AuthoringTransfer from '../authoring-labs/e10-e11-scene-transfer.mjs';
+const {encodeLoopTransfer,decodeLoopTransfer}=RuntimeTransfer;
 const act=(s,type,extra={})=>E10.dispatch(s,{type,...extra});
 function courtyard(){
  let s=act(E10.fresh(),'start');
@@ -20,6 +22,10 @@ function courtyard(){
  ]){assert.equal(E10.can(s,{type,...extra}),true,type);s=act(s,type,extra);}
  return s;
 }
+test('shared E10/E11 transfer is canonical and authoring path preserves its API',()=>{
+ assert.deepEqual(Object.keys(AuthoringTransfer).sort(),Object.keys(RuntimeTransfer).sort());
+ for(const name of Object.keys(RuntimeTransfer))assert.equal(AuthoringTransfer[name],RuntimeTransfer[name],name);
+});
 test('E10 earned notes and E11 independent trial survive a reversible PAPER visit',()=>{
  const e10=courtyard();
  let e11=E11.fresh();
