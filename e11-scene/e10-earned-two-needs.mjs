@@ -1,5 +1,5 @@
 // Fail-closed E10 PAPER provenance for the existing E11 spatial negotiation.
-import {replay as replayE10} from '../authoring-labs/unnamed-story-model.mjs';
+import {replay as replayE10} from '../e10-scene/unnamed-story-model.mjs';
 import {paperE10NeedsRevisit} from './e10-needs-revisit.mjs';
 import {replayZones,addZoneEvent} from './two-needs-zones.mjs';
 export function replayEarnedZones(source,events=[]) {

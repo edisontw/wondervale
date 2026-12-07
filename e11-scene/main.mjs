@@ -22,7 +22,7 @@ import {paperE10UseRevisit} from './e10-use-revisit.mjs';
 import {paperHillTraceRevisit,PAPER_FUTURE_STOPS,freshFutureMarker,restoreFutureMarker,dispatchFutureMarker,paperFutureCheckDialogue,paperFutureMarkerChronicle} from './hill-trace-revisit.mjs';
 import {inspectPaperRole} from './role-inspection.mjs';
 import {PAPER_QUESTIONS,PAPER_CHECKS,draftPaperVerification} from './verification-plan.mjs';
-import {view as viewE10} from '../authoring-labs/unnamed-story-model.mjs';
+import {view as viewE10} from '../e10-scene/unnamed-story-model.mjs';
 import {encodeLoopTransfer,decodeLoopTransfer} from '../authoring-labs/e10-e11-scene-transfer.mjs';
 import {paperChronicle} from '../authoring-labs/e03-e11-paper-chronicle.mjs';
 import {decodeE07Handoff} from './e07-direct-handoff.mjs';

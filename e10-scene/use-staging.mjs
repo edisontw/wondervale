@@ -1,5 +1,5 @@
 // E10 fictional PAPER prop staging. Child moves cutouts; no historical-use inference or unlock.
-import {view as viewE10} from '../authoring-labs/unnamed-story-model.mjs';
+import {view as viewE10} from './unnamed-story-model.mjs';
 
 export const VERSION='s01e10-use-stage-paper-v1',MAX_ACTIONS=32;
 export const PROPS=Object.freeze(['seat','notice']);

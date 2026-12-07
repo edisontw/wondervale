@@ -1,6 +1,6 @@
 // E10 -> E11 read-only PAPER possible-use comparison, earned by actual child moves.
 // Strict source-bound replay only. Neither cutout is a historical object or a real plan.
-import {view as viewE10} from '../authoring-labs/unnamed-story-model.mjs';
+import {view as viewE10} from '../e10-scene/unnamed-story-model.mjs';
 import {viewTrial} from '../e10-scene/use-staging.mjs';
 
 const LABELS=Object.freeze({stone_edge:'stone edge',notice_wall:'notice wall'});

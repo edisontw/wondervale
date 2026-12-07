@@ -1,5 +1,5 @@
 // E11 -> E10 child-controlled PAPER need recheck. No historical or access claim.
-import {view as viewE10} from '../authoring-labs/unnamed-story-model.mjs';
+import {view as viewE10} from './unnamed-story-model.mjs';
 import {restore as restoreE11,USERS} from '../engine/s01e11-authoring-prototype.mjs';
 export const ROLES=Object.freeze({quiet_reader:'quiet',activity_group:'activity'});
 export const SLOTS=Object.freeze(['left','shared','right']);

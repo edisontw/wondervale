@@ -1,7 +1,9 @@
 // E10 PAPER child-story reducer tests: no genuine history, name source or production unlock.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {VERSION,MAX_STEPS,fresh,dispatch,can,replay,restore,view} from '../authoring-labs/unnamed-story-model.mjs';
+import * as SharedE10 from '../e10-scene/unnamed-story-model.mjs';
+import * as AuthoringE10 from '../authoring-labs/unnamed-story-model.mjs';
+import {VERSION,MAX_STEPS,fresh,dispatch,can,replay,restore,view} from '../e10-scene/unnamed-story-model.mjs';
 const act=(s,type,extra={})=>dispatch(s,{type,...extra});
 function explored(){
  let s=act(fresh(),'start');
@@ -25,6 +27,13 @@ function complete(){
  s=act(s,'check-source');s=act(s,'review-tradeoff');
  s=act(s,'review');return act(s,'finish-paper');
 }
+test('the shared E10 runtime model is canonical and the authoring path re-exports it',()=>{
+ assert.equal(AuthoringE10.fresh,SharedE10.fresh);
+ assert.equal(AuthoringE10.dispatch,SharedE10.dispatch);
+ assert.equal(AuthoringE10.replay,SharedE10.replay);
+ assert.equal(AuthoringE10.view,SharedE10.view);
+ assert.equal(AuthoringE10.VERSION,SharedE10.VERSION);
+});
 test('fresh PAPER story cannot reveal a name, open the hill or award unlocks',()=>{
  const s=fresh(),v=view(s);
  assert.equal(s.version,VERSION);assert.equal(v.stage,'opening');

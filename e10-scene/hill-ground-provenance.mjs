@@ -1,7 +1,7 @@
 // E09 inspected ground observations -> E10 child-sorted PAPER provenance.
 // Separate places are not a proven shared cause, date, route, or historical source.
 import * as E09 from '../e09-scene/scene-model.mjs';
-import * as E10 from '../authoring-labs/unnamed-story-model.mjs';
+import * as E10 from './unnamed-story-model.mjs';
 
 export const VERSION='e09-e10-ground-provenance-paper-v1',MAX_ACTIONS=36;
 export const CARDS=Object.freeze({

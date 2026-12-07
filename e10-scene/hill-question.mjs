@@ -1,7 +1,7 @@
 // Child-controlled E09 unanswered-question callback in E10's independent PAPER courtyard.
 // Strict upstream action replay; no historical identification, access, rights or official unlock.
 import * as E09 from '../e09-scene/scene-model.mjs';
-import * as E10 from '../authoring-labs/unnamed-story-model.mjs';
+import * as E10 from './unnamed-story-model.mjs';
 import {fourFrameEvidence} from '../e09-scene/field-question.mjs';
 
 export const VERSION='e09-e10-paper-question-v1',MAX_ACTIONS=24;

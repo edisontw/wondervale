@@ -1,5 +1,5 @@
 // E10 -> E11 PAPER handoff. URL is untrusted; always replay the E10 history.
-import {replay as replayE10} from '../authoring-labs/unnamed-story-model.mjs';
+import {replay as replayE10} from '../e10-scene/unnamed-story-model.mjs';
 import {paperE10NeedsRevisit} from './e10-needs-revisit.mjs';
 const PREFIX='#e10-paper=';
 const MAX_BYTES=12000;
