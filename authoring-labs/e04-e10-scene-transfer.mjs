@@ -8,7 +8,7 @@ import * as E08 from '../e08-scene/scene-model.mjs';
 import * as E09 from '../e09-scene/scene-model.mjs';
 import * as E10 from './unnamed-story-model.mjs';
 import {encodeMemoryHill} from './e04-e09-scene-transfer.mjs';
-import {encodeUnnamedTransfer} from './e09-e10-scene-transfer.mjs';
+import {encodeUnnamedTransfer} from '../e10-scene/e09-e10-scene-transfer.mjs';
 
 const PREFIX='#paper-memory-station-garden-shortcut-steps-hill-courtyard=';
 const MAX_FRAGMENT=180000;
