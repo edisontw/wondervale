@@ -1,6 +1,6 @@
 // Child-earned E04 -> E05 -> E06 -> E07 PAPER-only rehearsal, never production progress.
 // Every URL visit replays all four independent reducers; a forged source, right or unlock fails closed.
-import * as E04 from './arc1-memory-station-handoff-model.mjs';
+import * as E04 from '../engine/arc1-memory-station-handoff-model.mjs';
 import * as E05 from '../e05-scene/scene-model.mjs';
 import * as E06 from '../e06-scene/scene-model.mjs';
 import * as E07 from '../e07-scene/scene-model.mjs';

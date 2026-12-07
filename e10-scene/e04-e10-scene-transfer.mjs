@@ -1,6 +1,6 @@
 // E04 undated memories -> E05 MOCK sources -> E06/E07/E08 -> E09 CLOSED hill -> E10 fictional courtyard.
 // Authoring-only URL histories are user-editable; replay validates actions, NOT identity, rights or access.
-import * as E04 from '../authoring-labs/arc1-memory-station-handoff-model.mjs';
+import * as E04 from '../engine/arc1-memory-station-handoff-model.mjs';
 import * as E05 from '../e05-scene/scene-model.mjs';
 import * as E06 from '../e06-scene/scene-model.mjs';
 import * as E07 from '../e07-scene/scene-model.mjs';

@@ -1,6 +1,6 @@
 // E04 attributed-memory PAPER note -> independent E05 -> E06 PAPER visits.
 // URL history is editable rehearsal data, never canonical evidence or access.
-import * as E04 from './arc1-memory-station-handoff-model.mjs';
+import * as E04 from '../engine/arc1-memory-station-handoff-model.mjs';
 import * as E05 from '../e05-scene/scene-model.mjs';
 import * as E06 from '../e06-scene/scene-model.mjs';
 import {encodeStationGardenTransfer} from './e05-e06-scene-transfer.mjs';

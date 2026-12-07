@@ -1,7 +1,7 @@
 // E04 undated memories -> E05 MOCK station -> E06 two PAPER gardens -> E07 checked
 // connector -> E08 two-view model -> E09 CLOSED hill survey. AUTHORING ONLY.
 // Histories in URL fragments are user-editable; strict replay is not authentication.
-import * as E04 from './arc1-memory-station-handoff-model.mjs';
+import * as E04 from '../engine/arc1-memory-station-handoff-model.mjs';
 import * as E05 from '../e05-scene/scene-model.mjs';
 import * as E06 from '../e06-scene/scene-model.mjs';
 import * as E07 from '../e07-scene/scene-model.mjs';

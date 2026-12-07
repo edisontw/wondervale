@@ -1,6 +1,6 @@
 // E04 -> E05 -> E06 Current/Lower Garden -> E07 -> E08 PAPER-only five-scene journey.
 // URL histories are editable rehearsal data, never authentication, history, access or production unlock.
-import * as E04 from './arc1-memory-station-handoff-model.mjs';
+import * as E04 from '../engine/arc1-memory-station-handoff-model.mjs';
 import * as E05 from '../e05-scene/scene-model.mjs';
 import * as E06 from '../e06-scene/scene-model.mjs';
 import * as E07 from '../e07-scene/scene-model.mjs';
