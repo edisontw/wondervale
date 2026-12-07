@@ -8,12 +8,14 @@ on:
       - 'tests/season1-alpha-e01-speech-fallback-browser.mjs'
       - 'tests/season1-alpha-continuous-browser.mjs'
       - 'tests/season1-alpha-e05-restart-reentry-browser.mjs'
+      - 'tests/season1-alpha-e09-e10-touch-browser.mjs'
       - 'tests/season1-alpha-canonical-start-browser.mjs'
       - 'e05-scene/main.mjs'
       - 'e05-scene/index.html'
       - 'e04/authoring-ui.mjs'
       - 'e04/authoring-ui.css'
       - 'e10-scene/index.html'
+      - 'e09-scene/index.html'
       - 'package.json'
       - '.github/workflows/wondervale-season1-alpha-entry.yml'
   push:
@@ -25,12 +27,14 @@ on:
       - 'tests/season1-alpha-e01-speech-fallback-browser.mjs'
       - 'tests/season1-alpha-continuous-browser.mjs'
       - 'tests/season1-alpha-e05-restart-reentry-browser.mjs'
+      - 'tests/season1-alpha-e09-e10-touch-browser.mjs'
       - 'tests/season1-alpha-canonical-start-browser.mjs'
       - 'e05-scene/main.mjs'
       - 'e05-scene/index.html'
       - 'e04/authoring-ui.mjs'
       - 'e04/authoring-ui.css'
       - 'e10-scene/index.html'
+      - 'e09-scene/index.html'
       - 'package.json'
       - '.github/workflows/wondervale-season1-alpha-entry.yml'
   workflow_dispatch:
@@ -75,3 +79,4 @@ jobs:
           node tests/season1-alpha-canonical-start-browser.mjs
           node tests/season1-alpha-continuous-browser.mjs
           node tests/season1-alpha-e05-restart-reentry-browser.mjs
+          node tests/season1-alpha-e09-e10-touch-browser.mjs
