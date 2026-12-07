@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
 import * as E10 from '../authoring-labs/unnamed-story-model.mjs';
-import {encodeMemoryCourtyard} from '../authoring-labs/e04-e10-scene-transfer.mjs';
+import {encodeMemoryCourtyard} from '../e10-scene/e04-e10-scene-transfer.mjs';
 import {sevenSceneUpstream} from './fixtures/season1-e04-e09-paper.mjs';
 const base=process.env.TEST_BASE_URL||'http://127.0.0.1:4173';
 const upstream=sevenSceneUpstream();

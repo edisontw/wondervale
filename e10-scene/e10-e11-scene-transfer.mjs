@@ -3,7 +3,7 @@
 import * as E10 from './unnamed-story-model.mjs';
 import * as E11 from '../engine/s01e11-authoring-prototype.mjs';
 import {encodeUnnamedTransfer,decodeUnnamedTransfer} from './e09-e10-scene-transfer.mjs';
-import {encodeMemoryCourtyard,decodeMemoryCourtyard} from '../authoring-labs/e04-e10-scene-transfer.mjs';
+import {encodeMemoryCourtyard,decodeMemoryCourtyard} from './e04-e10-scene-transfer.mjs';
 import {questionSource,restoreTrial as restoreQuestion,replayTrial as replayQuestion,viewTrial as viewQuestion} from './hill-question.mjs';
 import {paperHillTraceRevisit,restoreFutureMarker,replayFutureMarker} from '../e11-scene/hill-trace-revisit.mjs';
 import {paperE10UseRevisit} from '../e11-scene/e10-use-revisit.mjs';
