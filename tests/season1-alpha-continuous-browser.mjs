@@ -184,9 +184,32 @@ try{
       await action.click();
     }
     assert.match(await e10.locator('#paper-comparison').innerText(),/FIRST|NOW/);
-    await e10.locator('#e11-paper').click();
+    const e11Handoff=e10.locator('#e11-paper');
+    const e10Doc=page.frames().find(child=>child.url().includes('/e10-scene/'));
+    assert.ok(e10Doc,'the E10 Alpha frame is available for its child handoff');
+    await e10Doc.evaluate(()=>{
+      document.addEventListener('click',event=>{
+        if(event.target?.closest?.('#e11-paper'))
+          window.__alphaE10E11KeyboardClick={trusted:event.isTrusted,detail:event.detail};
+      },true);
+    });
+    await e11Handoff.focus();
+    await page.keyboard.press('Enter');
     await open(12,'e11');
     const e11=frame('e11');
+    assert.deepEqual(await e10Doc.evaluate(()=>window.__alphaE10E11KeyboardClick),
+      {trusted:true,detail:0},'E10→E11 handoff is a trusted keyboard activation');
+    const e11Begin=e11.locator('#begin');
+    await e11Begin.waitFor({state:'visible'});
+    assert.equal(await e11Begin.evaluate(element=>element===document.activeElement),true,
+      'keyboard E10→E11 handoff focuses the first E11 action');
+    assert.ok(await e11Begin.evaluate(element=>element.matches(':focus-visible')),
+      'the first E11 action has visible keyboard focus');
+    const beginBounds=await e11Begin.boundingBox();
+    const beginFrameBounds=await page.locator('iframe[data-frame-key="e11"]').boundingBox();
+    assert.ok(beginBounds&&beginFrameBounds&&beginBounds.x>=0&&beginBounds.y>=0&&
+      beginBounds.x+beginBounds.width<=width&&beginBounds.y+beginBounds.height<=height,
+      `the focused E11 action is visible at ${viewportTag}: ${JSON.stringify({beginBounds,beginFrameBounds})}`);
     const alphaParentSkip=e11.locator('#alpha-parent-nav-skip');
     assert.equal(await alphaParentSkip.count(),1,'the E11 Alpha wrapper adds a parent-navigation skip');
     assert.equal(await alphaParentSkip.evaluate(el=>el===document.activeElement),false,
