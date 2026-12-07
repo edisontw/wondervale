@@ -212,6 +212,12 @@ function render(){
  for(const el of document.querySelectorAll('[data-walk-point]'))
   el.dataset.here=String(el.dataset.walkPoint===v.walkthrough.position);
  $('stage').textContent='E07 '+s.stage+' · '+v.screen+' · production LOCKED';
+ const lastAction=state.history.at(-1),inlineWaterFeedback=v.screen==='connector'&&
+  lastAction?.scene==='story'&&lastAction.action?.type==='trial'&&lastAction.action.value==='water'&&
+  s.stage==='revise'&&s.revisedTrials.water?.pass===false;
+ const dialogue=$('dialogue'),inlineDialogue=$('dialogue-inline');
+ if(inlineWaterFeedback){inlineDialogue.hidden=false;inlineDialogue.append(dialogue);}
+ else{$('stage').after(dialogue);inlineDialogue.hidden=true;}
  $('speaker').textContent=s.speaker;$('line').textContent=s.line;
  $('milo').textContent='Milo at '+s.milo.replaceAll('-',' ');
  $('observed').textContent='Looked at: '+(s.observed.join(', ')||'nothing yet');

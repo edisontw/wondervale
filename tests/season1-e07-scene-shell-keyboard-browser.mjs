@@ -3,8 +3,55 @@ import {chromium} from 'playwright';
 
 const base=process.env.TEST_BASE_URL||'http://127.0.0.1:4173';
 const browser=await chromium.launch({headless:true});
-const context=await browser.newContext({viewport:{width:568,height:320},reducedMotion:'reduce'});
+const openingCases=[];
 try{
+ for(const viewport of [{width:1366,height:900,name:'desktop'},{width:568,height:320,name:'compact'}]){
+  const openingContext=await browser.newContext({viewport:{width:viewport.width,height:viewport.height}});
+  try{
+   const openingPage=await openingContext.newPage();
+   assert.equal((await openingPage.goto(base+'/e07-scene/',{waitUntil:'load'}))?.status(),200);
+   const opening=await openingPage.evaluate(()=>{
+    const rect=selector=>{
+     const r=document.querySelector(selector).getBoundingClientRect();
+     return {top:Math.round(r.top),bottom:Math.round(r.bottom),
+      visible:r.width>0&&r.height>0&&r.bottom>0&&r.top<innerHeight&&r.right>0&&r.left<innerWidth};
+    };
+    return {text:document.querySelector('#line').textContent,
+     home:document.querySelector('#dialogue').parentElement===document.querySelector('main')&&
+      document.querySelector('#dialogue').previousElementSibling?.id==='stage',
+     inlineHidden:document.querySelector('#dialogue-inline').hidden,
+     dialogue:rect('#dialogue'),start:rect('[data-key="start"]')};
+   });
+   assert.equal(opening.text,'I made a short PAPER connector! Milo, can you test it?');
+   assert.equal(opening.home,true,viewport.name+' keeps the opening dialogue at its original location');
+   assert.equal(opening.inlineHidden,true,viewport.name+' does not show the test-feedback slot early');
+   if(viewport.name==='desktop'){
+    assert.equal(opening.dialogue.visible,true,JSON.stringify({viewport,opening}));
+    assert.equal(opening.start.visible,true,JSON.stringify({viewport,opening}));
+    openingCases.push({viewport:viewport.name,opening});
+   }else{
+    for(let attempt=0;attempt<40;attempt++){
+     if(await openingPage.evaluate(()=>document.activeElement?.dataset?.key)==='start')break;
+     await openingPage.keyboard.press('Tab');
+    }
+    assert.equal(await openingPage.evaluate(()=>document.activeElement?.dataset?.key),'start');
+    const start=await openingPage.locator('[data-key="start"]');
+    assert.equal(await start.evaluate(el=>el.matches(':focus-visible')),true);
+    const keyboardEntry=await openingPage.evaluate(()=>{
+     const intro=document.querySelector('#dialogue').getBoundingClientRect();
+     const action=document.querySelector('[data-key="start"]').getBoundingClientRect();
+     return {intro:{top:Math.round(intro.top),bottom:Math.round(intro.bottom),
+       visible:intro.bottom>0&&intro.top<innerHeight},
+      action:{top:Math.round(action.top),bottom:Math.round(action.bottom),
+       visible:action.bottom>0&&action.top<innerHeight}};
+    });
+    assert.equal(keyboardEntry.action.visible,true,JSON.stringify({viewport,keyboardEntry}));
+    openingCases.push({viewport:viewport.name,opening,keyboardEntry});
+   }
+  }finally{await openingContext.close();}
+ }
+ const context=await browser.newContext({viewport:{width:568,height:320},reducedMotion:'reduce'});
+ try{
  const page=await context.newPage(),errors=[];
  page.on('pageerror',error=>errors.push(error.message));
  assert.equal((await page.goto(base+'/e07-scene/',{waitUntil:'load'}))?.status(),200);
@@ -25,7 +72,13 @@ try{
   assert.equal(await button.evaluate(el=>el.matches(':focus-visible')),true,key+' has visible keyboard focus');
   await page.keyboard.press('Enter');
  };
- for(const key of ['start','walk-shared','inspect-shared','walk-channel','inspect-channel',
+ await activate('start');
+ assert.equal(await page.locator('#speaker').innerText(),'Nia');
+ assert.equal(await page.locator('#line').innerText(),'Look at the shared path and the water trace before we try Finn’s idea.');
+ assert.deepEqual(await page.locator('#dialogue').evaluate(el=>({
+  home:el.parentElement===document.querySelector('main')&&el.previousElementSibling?.id==='stage',
+  inlineHidden:document.querySelector('#dialogue-inline').hidden})),{home:true,inlineHidden:true});
+ for(const key of ['walk-shared','inspect-shared','walk-channel','inspect-channel',
   'walk-workbench','test-milo','test-resident','test-water'])await activate(key);
  const first=await page.locator('#first').innerText();
  assert.match(first,/Milo: PASS/);assert.match(first,/Traveler: BLOCKED/);assert.match(first,/Water: BLOCKED/);
@@ -38,11 +91,16 @@ try{
   const line=document.querySelector('#line'),rect=line.getBoundingClientRect();
   return {speaker:document.querySelector('#speaker').textContent,text:line.textContent,
    visible:rect.width>0&&rect.height>0&&rect.bottom>0&&rect.top<innerHeight,
+   inline:line.closest('#dialogue-inline')!==null,dialogueCount:document.querySelectorAll('#dialogue').length,
+   liveAnnouncementCount:document.querySelectorAll('[aria-live="polite"]').length,
+   messageOccurrences:document.body.innerText.split(line.innerText).length-1,
    rect:{top:Math.round(rect.top),bottom:Math.round(rect.bottom)},scrollY,viewportHeight:innerHeight};
  });
  assert.equal(blocked.speaker,'Finn');
  assert.equal(blocked.text,'Water meets the connector. It needs a way.');
  assert.equal(blocked.visible,true,JSON.stringify(blocked));
+ assert.equal(blocked.inline,true);assert.equal(blocked.dialogueCount,1);
+ assert.equal(blocked.liveAnnouncementCount,1);assert.equal(blocked.messageOccurrences,1);
  assert.match(await page.locator('#now').innerText(),/Traveler: PASS.*Water: BLOCKED/,
   'the first revision clears the traveler path but blocks water');
  assert.match(await page.locator('#now').innerText(),/Water: BLOCKED/);
@@ -50,6 +108,10 @@ try{
  assert.equal(await page.locator('[data-key="place-upper"]').innerText(),'Move piece: upper detour');
  await activate('place-upper');
  assert.match(await page.locator('#layout').innerText(),/side-offset/);
+ const restoredDialogue=await page.locator('#dialogue').evaluate(el=>({
+  home:el.parentElement===document.querySelector('main')&&el.previousElementSibling?.id==='stage',
+  inlineHidden:document.querySelector('#dialogue-inline').hidden}));
+ assert.deepEqual(restoredDialogue,{home:true,inlineHidden:true});
  for(const key of ['test-milo','test-resident','test-water'])await activate(key);
  assert.match(await page.locator('#first').innerText(),/Traveler: BLOCKED.*Water: BLOCKED/,
   'the original FIRST evidence remains in context');
@@ -60,6 +122,7 @@ try{
  assert.match(safety.stage,/production LOCKED/);assert.deepEqual(safety.localStorage,[]);
  assert.ok(safety.width<=safety.viewport+1,JSON.stringify(safety));
  assert.deepEqual(errors,[]);
- console.log('E07 keyboard wrong-first recovery PASS: '+JSON.stringify({blocked,
+ console.log('E07 keyboard wrong-first recovery PASS: '+JSON.stringify({openingCases,blocked,
   first:await page.locator('#first').innerText(),now:await page.locator('#now').innerText()}));
-}finally{await context.close();await browser.close();}
+ }finally{await context.close();}
+}finally{await browser.close();}
