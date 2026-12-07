@@ -186,7 +186,7 @@ function render(){
  const memoryLink=$('e04-return'),memoryContext=$('e04-context');
  memoryLink.hidden=!memoryFragment;memoryContext.hidden=!memoryFragment;
  if(memoryFragment){
-  memoryLink.href='../authoring-labs/arc1-memory-station-handoff.html'+memoryFragment;
+  memoryLink.href='../season-alpha/e04-paper-review.html'+memoryFragment;
   memoryContext.textContent='E04 PAPER: two sincere attributed memories remain undated; EARLIER/LATER unsupported. Milo marked both UNKNOWN. No canonical E04 completion or station rights.';
  }
  const earned=encodeStationGardenTransfer(state,linkedE06);

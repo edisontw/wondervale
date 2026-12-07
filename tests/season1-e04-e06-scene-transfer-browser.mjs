@@ -218,8 +218,11 @@ try{
    assert.equal(await page.locator('#e04-return').isVisible(),true);
    await page.locator('#e04-return').click();
    await page.waitForFunction(()=>document.querySelector('#e05-independent')?.hidden===false);
-   await go('restart-e04');
-   assert.equal(await page.locator('#e05-independent').isVisible(),false);
+   assert.match(await page.locator('#e04-summary').innerText(),/Relative order UNKNOWN/);
+   await page.locator('#e05-independent').click();
+   await page.waitForFunction(()=>document.querySelector('#e04-return')?.hidden===false);
+   assert.equal(await page.locator('#e06-paper').isVisible(),false,
+    'E05 restart keeps the read-only E04 memory return but withdraws E06');
   }finally{await ctx.close();}
  }
  console.log('E04-E09 independent PAPER Chromium PASS: three viewports, two gardens, E07–E09 restart/reload, safe CLOSED hill, no save');
