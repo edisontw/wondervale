@@ -64,8 +64,10 @@
 
     const $=id=>document.getElementById(id);
     const referrer=(()=>{try{return new URL(document.referrer)}catch{return null}})();
+    const e05Directory=new URL('../e05-scene/',location.href);
     const fromE05=!!referrer&&referrer.origin===location.origin&&
-      /^\/e05-scene\/(?:index\.html)?$/.test(referrer.pathname);
+      (referrer.pathname===e05Directory.pathname||
+       referrer.pathname===new URL('index.html',e05Directory).pathname);
     const incoming=decodeMemoryLantern(location.hash)||
       decodeMemoryGardenShortcut(location.hash)||
       decodeMemoryStationGardenTransfer(location.hash);

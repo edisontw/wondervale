@@ -75,5 +75,44 @@ try{
  assert.equal(await direct.locator('#review').isVisible(),false);
  assert.equal(await direct.locator('#station-memory').innerText(),'');
  await direct.close();
+
+ // The same independent package may be mounted below a same-origin path prefix.
+ // Keep the browser URL under /preview/ while serving the exact root files.
+ const mounted=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+ try{
+  await mounted.route('**/preview/**',async route=>{
+   const target=new URL(route.request().url());
+   target.pathname=target.pathname.replace(/^\/preview(?=\/)/,'');
+   const upstream=await fetch(target.href);
+   const headers=Object.fromEntries(upstream.headers.entries());
+   delete headers['content-length'];delete headers['content-encoding'];
+   await route.fulfill({status:upstream.status,headers,body:Buffer.from(await upstream.arrayBuffer())});
+  });
+  const preview=await mounted.newPage();
+  await preview.goto(base+'/preview/e06-scene/'+fragment,{waitUntil:'domcontentloaded'});
+  await preview.locator('#e05-return').waitFor({state:'visible'});
+  await preview.locator('#e05-return').tap();
+  await preview.locator('#e04-return').waitFor({state:'visible'});
+  await preview.locator('#e04-return').tap();
+  await preview.locator('#review').waitFor({state:'visible'});
+  assert.equal(new URL(preview.url()).pathname,'/preview/season-alpha/e04-paper-review.html');
+  assert.equal(new URL(await preview.evaluate(()=>document.referrer)).pathname,'/preview/e05-scene/');
+  assert.equal(await preview.locator('#station-memory').innerText(),'I remember a way to the station.');
+  await preview.goto(base+'/preview/e05-scene/index.html'+fragment,{waitUntil:'domcontentloaded'});
+  await preview.locator('#e04-return').waitFor({state:'visible'});
+  await preview.locator('#e04-return').tap();
+  await preview.locator('#review').waitFor({state:'visible'});
+  assert.equal(new URL(await preview.evaluate(()=>document.referrer)).pathname,'/preview/e05-scene/index.html');
+  await preview.locator('#e05-independent').tap();
+  await preview.locator('#e04-return').waitFor({state:'visible'});
+  await preview.locator('#e04-return').evaluate((link,href)=>{link.href=href;},
+   base+'/preview/season-alpha/e04-paper-review.html#paper-memory-station-garden=invalid');
+  await preview.locator('#e04-return').tap();
+  await preview.locator('#blocked').waitFor({state:'visible'});
+  assert.equal(await preview.locator('#review').isVisible(),false,
+   'same-origin E05 referrer does not bypass malformed replay validation under /preview');
+  assert.equal(await preview.locator('#station-memory').innerText(),'');
+  assert.deepEqual(await preview.evaluate(()=>({local:localStorage.length,session:sessionStorage.length})),{local:0,session:0});
+ }finally{await mounted.close();}
  console.log('E05→read-only E04 PAPER→E05 Chromium PASS; invalid/direct handoffs blocked; no storage or authoring UI');
 }finally{await browser.close();}
