@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Stage only the E04/E05/E06 Alpha runtime needed by the PAPER review browser test."""
+"""Stage the isolated E04 PAPER and E05/E06 Alpha runtime needed by browser tests."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 
-# Explicit browser/runtime closure for the two scene entry points and read-only review.
+# Explicit browser/runtime closure for the E04 player route, E05/E06 scenes and read-only review.
 # The authoring-labs entries below are imported .mjs transfer/data models only;
 # no authoring HTML, tests, package metadata, or checkout files are staged.
 FILES = (
@@ -52,6 +52,8 @@ FILES = (
     "engine/s01e08-authoring-prototype.mjs",
     "engine/station-story-model.mjs",
     "season-alpha/e04-e05-handoff.mjs",
+    "season-alpha/e04-paper-player.html",
+    "season-alpha/e04-paper-player.mjs",
     "season-alpha/e04-paper-review.html",
     "season-alpha/e04-script-model.mjs",
 )
