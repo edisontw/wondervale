@@ -9,6 +9,7 @@ on:
       - 'tests/season1-alpha-continuous-browser.mjs'
       - 'tests/season1-alpha-e05-restart-reentry-browser.mjs'
       - 'tests/season1-alpha-e09-e10-touch-browser.mjs'
+      - 'tests/season1-alpha-e09-e10-keyboard-browser.mjs'
       - 'tests/season1-alpha-canonical-start-browser.mjs'
       - 'e05-scene/main.mjs'
       - 'e05-scene/index.html'
@@ -28,6 +29,7 @@ on:
       - 'tests/season1-alpha-continuous-browser.mjs'
       - 'tests/season1-alpha-e05-restart-reentry-browser.mjs'
       - 'tests/season1-alpha-e09-e10-touch-browser.mjs'
+      - 'tests/season1-alpha-e09-e10-keyboard-browser.mjs'
       - 'tests/season1-alpha-canonical-start-browser.mjs'
       - 'e05-scene/main.mjs'
       - 'e05-scene/index.html'
@@ -80,3 +82,4 @@ jobs:
           node tests/season1-alpha-continuous-browser.mjs
           node tests/season1-alpha-e05-restart-reentry-browser.mjs
           node tests/season1-alpha-e09-e10-touch-browser.mjs
+          node tests/season1-alpha-e09-e10-keyboard-browser.mjs

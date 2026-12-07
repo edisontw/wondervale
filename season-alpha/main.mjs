@@ -148,6 +148,47 @@ function focusE09Begin(frame){
   }
 }
 
+function focusE10FirstAction(frame){
+  let observer,timer,loadListener,cancelled=false;
+  const stop=()=>{
+    if(cancelled)return;
+    cancelled=true;
+    observer?.disconnect();
+    clearTimeout(timer);
+    if(loadListener)frame.removeEventListener('load',loadListener);
+    if(pendingSceneFocusCancel===stop)pendingSceneFocusCancel=null;
+  };
+  pendingSceneFocusCancel=stop;
+  const focus=()=>{
+    if(cancelled)return true;
+    if(frame.hidden||scenes[current]?.frameKey!=='e10'){stop();return true;}
+    if(frame.dataset.loaded!=='true')return false;
+    try{
+      const button=frame.contentDocument?.querySelector('#hill-first');
+      if(!button||button.disabled||button.getClientRects().length===0)return false;
+      stop();button.focus();return true;
+    }catch{stop();return true;}
+  };
+  const start=()=>{
+    if(focus())return;
+    try{
+      observer=new MutationObserver(focus);
+      observer.observe(frame.contentDocument.documentElement,{childList:true,subtree:true});
+      timer=setTimeout(stop,10000);
+    }catch{stop();}
+  };
+  if(frame.dataset.loaded==='true')start();
+  else{
+    loadListener=()=>{
+      if(frame.dataset.loaded!=='true')return;
+      frame.removeEventListener('load',loadListener);
+      loadListener=null;
+      start();
+    };
+    frame.addEventListener('load',loadListener);
+  }
+}
+
 function focusE11Begin(frame){
   let observer,timer,loadListener,cancelled=false;
   const stop=()=>{
@@ -206,6 +247,8 @@ function bindSceneLinks(frame){
         destination.scene.frameKey==='e02';
       const keyboardE08Handoff=event.detail===0&&frame.dataset.frameKey==='e08'&&
         destination.scene.frameKey==='e09';
+      const keyboardE09Handoff=event.detail===0&&frame.dataset.frameKey==='e09'&&
+        destination.scene.frameKey==='e10';
       const keyboardE10Handoff=event.detail===0&&frame.dataset.frameKey==='e10'&&
         destination.scene.frameKey==='e11';
       if(frame.dataset.frameKey==='e05'&&destination.scene.frameKey==='e06'){
@@ -214,6 +257,7 @@ function bindSceneLinks(frame){
       show(destination.index,destination.url.href);
       if(keyboardE01Handoff)focusE02Begin(frames.get('e02'));
       if(keyboardE08Handoff)focusE09Begin(frames.get('e09'));
+      if(keyboardE09Handoff)focusE10FirstAction(frames.get('e10'));
       if(keyboardE10Handoff)focusE11Begin(frames.get('e11'));
     },true);
   }catch{}
