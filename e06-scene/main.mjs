@@ -75,13 +75,14 @@ function buttons(id,rows){
     const b=document.createElement('button');
     b.type='button';b.dataset.key=key;b.textContent=label;
     b.disabled=!can(state,action);
-    b.addEventListener('click',()=>{
-      applyAction(action);
+    b.addEventListener('click',event=>{
+      const keyboardActivation=event.isTrusted&&event.detail===0&&b.matches(':focus-visible');
+      applyAction(action,keyboardActivation);
     });
     root.append(b);
   }
 }
-function applyAction(action){
+function applyAction(action,keyboardActivation=false){
  const before=view(state)?.screen;
  state=dispatch(state,action);
  if(action.scene==='nav'&&action.type==='restart'){
@@ -95,8 +96,19 @@ function applyAction(action){
  }
  render();
  const after=view(state)?.screen;
- if(after!==before&&['current','lower'].includes(after))
+ if(after!==before&&['current','lower'].includes(after)){
   $(after==='current'?'current-scene':'lower-scene').scrollIntoView({block:'start',behavior:'instant'});
+  if(keyboardActivation&&(
+    action.scene==='nav'&&['to-current','to-lower'].includes(action.type)||
+    action.scene==='garden'&&action.action.type==='enter')){
+   const destination=after==='current'?
+    document.querySelector('#nav-actions [data-key="to-lower"]:not(:disabled)'):
+    document.querySelector('#lower-actions button:not(:disabled)')||
+    document.querySelector('#nav-actions [data-key="compare-gardens"]:not(:disabled)')||
+    document.querySelector('#nav-actions [data-key="to-current"]:not(:disabled)');
+   destination?.focus();
+  }
+ }
 }
 // Each PAPER location is a child-operated place, not a route inferred from artwork.
 // First tap moves Milo; a second tap inspects or places a reversible marker.

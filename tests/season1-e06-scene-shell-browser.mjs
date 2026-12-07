@@ -200,16 +200,99 @@ try{
  try{
   const page=await context.newPage();
   await page.goto(base+'/e06-scene/');
-  await page.keyboard.press('Tab');
-  assert.equal(await page.locator(':focus').evaluate(el=>el.tagName),'BUTTON');
-  await page.keyboard.press('Enter');
-  assert.match(await page.locator('#stage').innerText(),/model phase current/);
-  await page.locator('[data-spot="present-bed"]').click();
-  await page.locator('[data-spot="slope"]').click();await page.locator('[data-spot="slope"]').click();
-  await page.locator('#model-channel-control').focus();
-  await page.keyboard.press('Space');
-  assert.equal(await page.locator('#model-channel-control').getAttribute('aria-pressed'),'false');
-  assert.match(await page.locator('#model-next-setup').innerText(),/channel BLOCKED/);
+  await page.evaluate(()=>localStorage.setItem('e06-keyboard-test-sentinel','keep'));
+  const focusInfo=()=>page.evaluate(()=>{
+    const el=document.activeElement,r=el.getBoundingClientRect();
+    return {tag:el.tagName,key:el.dataset?.key||null,focusVisible:el.matches(':focus-visible'),
+      disabled:!!el.disabled,visible:r.width>0&&r.height>0&&r.bottom>0&&r.top<innerHeight};
+  });
+  const keyboardAction=async key=>{
+    const control=page.locator(`[data-key="${key}"]`);
+    assert.equal(await control.isEnabled(),true,key+' is enabled');
+    if(!(await control.evaluate(el=>el===document.activeElement))){
+      let focused=false;
+      for(let i=0;i<160;i++){
+        await page.keyboard.press('Tab');
+        if(await control.evaluate(el=>el===document.activeElement)){focused=true;break;}
+      }
+      assert.equal(focused,true,'Tab reaches '+key);
+    }
+    const f=await focusInfo();
+    assert.equal(f.key,key,key+' receives keyboard focus');
+    assert.equal(f.focusVisible,true,key+' shows keyboard focus');
+    assert.equal(f.visible,true,key+' is visible while focused');
+    await page.keyboard.press('Enter');
+  };
+  const firstEnabledLowerAction=()=>page.locator('#lower-actions button:not(:disabled)').first();
+  const assertLowerFocus=async label=>{
+    const lower=page.locator('#lower-actions button:not(:disabled)');
+    const first=await lower.count()?firstEnabledLowerAction():
+      await page.locator('#nav-actions [data-key="compare-gardens"]:not(:disabled)').count()?
+        page.locator('#nav-actions [data-key="compare-gardens"]:not(:disabled)'):
+        page.locator('#nav-actions [data-key="to-current"]:not(:disabled)');
+    const expected=await first.getAttribute('data-key');
+    const f=await focusInfo();
+    assert.equal(f.key,expected,label+' focuses the first enabled Lower Garden action');
+    assert.equal(f.focusVisible,true,label+' shows keyboard focus');
+    assert.equal(f.visible,true,label+' focused action is visible');
+  };
+  for(const key of ['start','bed','slope-walk','slope','tray-walk','run','rain','run',
+    'blocked','run','compare'])await keyboardAction(key);
+  assert.equal(await page.locator('#lower-scene').isVisible(),false,
+    'Lower Garden stays closed until Current Garden comparison');
+  await keyboardAction('enter');
+  assert.equal(await page.locator('#lower-scene').isVisible(),true);
+  await assertLowerFocus('entering Lower Garden');
+
+  await keyboardAction('trace');
+  assert.match(await page.locator('#lower-observations').innerText(),/runoff-trace/);
+  assert.equal(await page.locator('#lower-growth-tile').getAttribute('data-stage'),'paper-marker',
+    'one partial Lower Garden observation does not earn a growth milestone');
+  assert.equal(await page.locator('#garden-revisit-result').isVisible(),false);
+  assert.equal(await page.locator('#e07-transfer').isVisible(),false);
+  const runsBeforeReturn=await page.locator('#model-run-history .run-chip').count();
+
+  await keyboardAction('to-current');
+  assert.equal(await page.locator('#current-scene').isVisible(),true);
+  let f=await focusInfo();
+  assert.equal(f.key,'to-lower','returning to Current focuses the usable Lower Garden return control');
+  assert.equal(f.focusVisible,true);assert.equal(f.visible,true);assert.equal(f.disabled,false);
+  assert.match(await page.locator('#lower-observations').innerText(),/runoff-trace/,
+    'partial Lower observation persists while away');
+  await keyboardAction('to-lower');
+  assert.equal(await page.locator('#lower-scene').isVisible(),true);
+  await assertLowerFocus('returning to Lower Garden');
+  assert.match(await page.locator('#lower-observations').innerText(),/runoff-trace/,
+    'partial Lower observation persists on return');
+  assert.equal(await page.locator('#model-run-history .run-chip').count(),runsBeforeReturn,
+    'scene navigation does not add a Current Garden model run');
+  assert.equal(await page.locator('#garden-revisit-result').isVisible(),false,
+    'revisiting alone does not earn the completed comparison milestone');
+  assert.equal(await page.locator('#e07-transfer').isVisible(),false,
+    'a partial Lower Garden operation does not earn its handoff');
+
+  for(const key of ['lower-path-walk','lower-path','channel-walk','channel-place','check',
+    'footpath-walk','footpath-place','check','pocket-walk','pocket-place','check','think',
+    'finish','heavy-care','test-care','gentle-care','test-care','compare-care'])
+    await keyboardAction(key);
+  assert.equal(await page.locator('#lower-growth-tile').getAttribute('data-stage'),'paper-sprout',
+    'the possible sprout appears only after the complete BEFORE/NOW care comparison');
+  assert.equal(await page.locator('#garden-revisit-result').isVisible(),false);
+  assert.equal(await page.locator('#model-run-history .run-chip').count(),runsBeforeReturn);
+  assert.deepEqual(await page.evaluate(()=>Object.keys(localStorage).sort()),
+    ['e06-keyboard-test-sentinel'],'keyboard journey writes no production or Alpha progress');
+
+  await keyboardAction('to-current');
+  f=await focusInfo();assert.equal(f.key,'to-lower');assert.equal(f.focusVisible,true);assert.equal(f.visible,true);
+  await keyboardAction('to-lower');await assertLowerFocus('post-care Lower Garden return');
+  assert.equal(await page.locator('[data-key="compare-gardens"]').isEnabled(),true,
+    'completed comparison becomes available after both post-care visits');
+  await keyboardAction('compare-gardens');
+  assert.equal(await page.locator('#garden-revisit-result').isVisible(),true);
+  assert.equal(await page.locator('[data-key="compare-gardens"]').isDisabled(),true,
+    'the revisit comparison milestone is earned once');
+  assert.deepEqual(await page.evaluate(()=>Object.keys(localStorage).sort()),
+    ['e06-keyboard-test-sentinel']);
  }finally{await context.close();}
  console.log('E06 isolated two-scene Chromium PASS: three viewports with mobile touch, spatial runoff/path conflict and marker visuals, retained PAPER pocket, NOW/POSSIBLE comparison, scene-focused revisit, reset, keyboard, storage isolation');
 }finally{await browser.close();}
