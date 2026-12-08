@@ -296,7 +296,11 @@ function drawPaperLoop(){
 
 function review(){
  const host=$('review-controls');host.replaceChildren();
- button(host,'Review NONCANONICAL finale',()=>act({type:'review-preview'}),
+ button(host,'Review NONCANONICAL finale',event=>{
+  act({type:'review-preview'});
+  if(event.isTrusted&&event.detail===0)
+   window.parent.postMessage({type:'wondervale-alpha-keyboard-review-complete'},location.origin);
+ },
   state.reviewed||!state.comparison||!state.citation||!state.loopChecked||
   !USERS.every(id=>state.tests[id]?.passed));
  const p=projection(state);

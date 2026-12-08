@@ -415,6 +415,21 @@ const restartBoundaries=new Map([
   ['wondervale-alpha-e10-restart',{frameKey:'e10',slot:11}]
 ]);
 window.addEventListener('message',event=>{
+  if(event.origin===location.origin&&
+     event.data?.type==='wondervale-alpha-keyboard-review-complete'){
+    const frame=frames.get('e11');
+    if(!frame||event.source!==frame.contentWindow||frame.hidden||
+       scenes[current]?.frameKey!=='e11')return;
+    try{
+      const status=frame.contentDocument?.getElementById('chronicle')?.textContent||'';
+      if(!status.includes('model review recorded'))return;
+    }catch{return;}
+    // Review displays a new parent-level Chronicle. Follow the keyboard action
+    // into that result only when the replay-validated PAPER ledger is present.
+    refreshAlphaChronicle();
+    if(!$('alpha-chronicle').hidden)$('alpha-chronicle-heading').focus();
+    return;
+  }
   const boundary=restartBoundaries.get(event.data?.type);
   if(event.origin!==location.origin||!boundary)return;
   const source=frames.get(boundary.frameKey);
