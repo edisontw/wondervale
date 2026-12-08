@@ -314,10 +314,27 @@ try{
     await page.keyboard.press('Enter');
     const alphaPanel=page.locator('[aria-label="Read-only Season 1 Alpha Chronicle"]');
     await alphaPanel.waitFor({state:'visible'});
-    assert.equal(await page.locator('iframe[data-frame-key="e11"]').evaluate(el=>el===document.activeElement),true,
-      'the keyboard review leaves focus in the E11 child frame');
+    const chronicleHeading=alphaPanel.locator('#alpha-chronicle-heading');
+    assert.equal(await chronicleHeading.evaluate(el=>el===document.activeElement),true,
+      'the keyboard review moves focus to the newly shown parent Chronicle heading');
+    assert.ok(await chronicleHeading.evaluate(el=>el.matches(':focus-visible')),
+      'the focused Chronicle heading has a visible keyboard indicator');
+    const chronicleHeadingBounds=await chronicleHeading.evaluate(el=>{
+      const rect=el.getBoundingClientRect();
+      return {left:rect.left,top:rect.top,right:rect.right,bottom:rect.bottom};
+    });
+    assert.ok(chronicleHeadingBounds.left>=0&&chronicleHeadingBounds.top>=0&&
+      chronicleHeadingBounds.right<=width&&chronicleHeadingBounds.bottom<=height,
+      `the focused Chronicle heading is visible at ${viewportTag}: ${JSON.stringify(chronicleHeadingBounds)}`);
     assert.equal(await alphaParentSkip.evaluate(el=>el===document.activeElement),false,
-      'the parent skip does not take focus as a side effect of the review');
+      'the parent-navigation skip does not take focus as a side effect of the review');
+    await page.keyboard.press('Shift+Tab');
+    assert.equal(await page.locator('#previous-scene').evaluate(el=>el===document.activeElement),true,
+      'Shift+Tab from the Chronicle reaches the parent Previous scene control');
+    assert.ok(await page.locator('#previous-scene').evaluate(el=>el.matches(':focus-visible')),
+      'Previous scene receives visible reverse keyboard focus');
+    assert.equal(await page.locator('#scene-position').innerText(),'Scene 12 of 12',
+      'reverse navigation does not activate Previous scene');
     assert.match(await alphaPanel.innerText(),/E02\/E03 prerequisites replay-checked/);
     assert.equal(await alphaPanel.locator('#alpha-chronicle-persistence').innerText(),
       'This E11 PAPER result is not saved when you close this page.');
