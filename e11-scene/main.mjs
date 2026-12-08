@@ -623,7 +623,7 @@ function worldRevisit(){
  if(!model){roleCell=null;clearPlan();return;}
  const choices=$('revisit-focus');choices.replaceChildren();
  for(const [id,name] of [['quiet_reader','Trace quiet reader'],['activity_group','Trace activity group']])
-  button(choices,name,()=>{revisitFocus=id;roleCell=null;clearPlan();worldRevisit();},false,revisitFocus===id);
+  button(choices,name,()=>{revisitFocus=id;roleCell=null;clearPlan();worldRevisit();restoreKeyboardFocus();},false,revisitFocus===id);
  miniBoard($('revisit-first'),model.first,revisitFocus,'FIRST');
  miniBoard($('revisit-now'),model.now,revisitFocus,'NOW');
  $('revisit-first-result').textContent='FIRST '+titles[revisitFocus]+': '+
