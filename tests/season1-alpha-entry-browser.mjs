@@ -121,6 +121,10 @@ try{
       }
     }
     assert.equal(await page.locator('#next-scene').isDisabled(),true);
+    assert.equal(await page.locator('#alpha-chronicle').isVisible(),false,
+      'a direct E11 preview without a replayed Alpha handoff does not show its Chronicle');
+    assert.equal(await page.locator('#alpha-chronicle-persistence').isVisible(),false,
+      'the save notice appears only with actual replay-validated Alpha results');
     assert.equal(await page.locator('#scene-steps [data-opened="true"]').count(),12);
     assert.deepEqual(errors,[],'full sequence shell page errors');
   }finally{await context.close();}
