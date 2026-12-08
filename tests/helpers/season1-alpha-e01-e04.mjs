@@ -43,7 +43,13 @@ export async function playAlphaE01ToE04(page,alphaBase=process.env.WONDERVALE_AL
 
   await ready(1,'e01');
   const e01=frame('e01');
-  const episode=JSON.parse(await readFile(new URL('../../public/episode.json',import.meta.url),'utf8'));
+  const episode=process.env.WONDERVALE_ALPHA_PLAYER_PACKAGE==='1'
+    ?await page.evaluate(async()=>{
+      const response=await fetch('/public/episode.json');
+      if(!response.ok)throw new Error(`player package could not load public episode data: ${response.status}`);
+      return response.json();
+    })
+    :JSON.parse(await readFile(new URL('../../public/episode.json',import.meta.url),'utf8'));
   await e01button(e01,'Begin').click();await drainE01(e01);
   await e01button(e01,'Noticeboard').click();
   await e01button(e01,'Help hold the paper.').click();await drainE01(e01);
