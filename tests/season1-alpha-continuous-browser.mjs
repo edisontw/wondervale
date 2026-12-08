@@ -320,7 +320,7 @@ try{
       'the parent skip does not take focus as a side effect of the review');
     assert.match(await alphaPanel.innerText(),/E02\/E03 prerequisites replay-checked/);
     assert.equal(await alphaPanel.locator('#alpha-chronicle-persistence').innerText(),
-      'This PAPER result is not saved when you close this page. Your E01–E03 saves stay saved.');
+      'This E11 PAPER result is not saved when you close this page.');
     const alphaEntries=await page.locator('#alpha-chronicle-entries li').allInnerTexts();
     assert.deepEqual(alphaEntries.map(entry=>entry.split(':')[0]),[
       'E02–E03','E04','E05','E06 Current','E06 Lower','E07','E08','E09','E10','E11'
