@@ -427,7 +427,16 @@ window.addEventListener('message',event=>{
     // Review displays a new parent-level Chronicle. Follow the keyboard action
     // into that result only when the replay-validated PAPER ledger is present.
     refreshAlphaChronicle();
-    if(!$('alpha-chronicle').hidden)$('alpha-chronicle-heading').focus();
+    if(!$('alpha-chronicle').hidden){
+      const heading=$('alpha-chronicle-heading');
+      const clearKeyboardFocus=()=>{
+        heading.removeAttribute('data-alpha-keyboard-focus');
+        heading.removeEventListener('blur',clearKeyboardFocus);
+      };
+      heading.setAttribute('data-alpha-keyboard-focus','true');
+      heading.addEventListener('blur',clearKeyboardFocus);
+      heading.focus();
+    }
     return;
   }
   const boundary=restartBoundaries.get(event.data?.type);

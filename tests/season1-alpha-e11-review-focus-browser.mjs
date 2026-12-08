@@ -97,7 +97,8 @@ try{
    if(!element)return null;const rect=element.getBoundingClientRect(),style=getComputedStyle(element);
    return {tag:element.tagName,id:element.id||'',label:(element.getAttribute('aria-label')||element.innerText||element.textContent||'').replace(/\s+/g,' ').trim(),
     focusVisible:element.matches(':focus-visible'),rect:{x:rect.x,y:rect.y,width:rect.width,height:rect.height},
-    visible:rect.width>0&&rect.height>0&&style.display!=='none'&&style.visibility!=='hidden'};
+    keyboardIndicator:element.hasAttribute('data-alpha-keyboard-focus'),outlineStyle:style.outlineStyle,
+    outlineWidth:parseFloat(style.outlineWidth),visible:rect.width>0&&rect.height>0&&style.display!=='none'&&style.visibility!=='hidden'};
   };
   const top=document.activeElement;
   if(top?.tagName==='IFRAME')return {where:'frame',frameKey:top.dataset.frameKey,child:describe(top.contentDocument?.activeElement)};
@@ -141,8 +142,13 @@ try{
  assert.equal(await page.locator('#alpha-chronicle-persistence').innerText(),'This E11 PAPER result is not saved when you close this page.');
  const afterReview=await focus();
  await page.screenshot({path:'/tmp/wondervale-e11-parent-review-focus-after.png'});
- assert.deepEqual(afterReview,{where:'parent',parent:{tag:'H2',id:'alpha-chronicle-heading',label:"Season 1 Alpha Chronicle · Milo's PAPER world",
-  focusVisible:true,rect:afterReview.parent?.rect,visible:true}},'keyboard review moves focus to the newly shown parent Chronicle heading: '+JSON.stringify(afterReview));
+ assert.equal(afterReview.where,'parent');
+ assert.equal(afterReview.parent?.id,'alpha-chronicle-heading');
+ assert.equal(afterReview.parent?.label,"Season 1 Alpha Chronicle · Milo's PAPER world");
+ assert.ok(afterReview.parent?.keyboardIndicator,'the trusted keyboard review marks the parent heading for visible focus');
+ assert.equal(afterReview.parent?.outlineStyle,'solid');
+ assert.ok(afterReview.parent?.outlineWidth>=3,'the parent Chronicle heading has a visible 3px focus outline');
+ assert.ok(afterReview.parent?.visible,'the newly shown parent heading is visible');
  const headingBounds=await page.locator('#alpha-chronicle-heading').evaluate(element=>{
   const rect=element.getBoundingClientRect();return {left:rect.left,top:rect.top,right:rect.right,bottom:rect.bottom,width:rect.width,height:rect.height};
  });
@@ -152,6 +158,8 @@ try{
  const reverse=await focus();
  assert.equal(reverse.where,'parent');assert.equal(reverse.parent?.id,'previous-scene');
  assert.ok(reverse.parent.focusVisible&&reverse.parent.visible,'Shift+Tab reaches the visible Previous scene control without navigating');
+ assert.equal(await page.locator('#alpha-chronicle-heading').evaluate(element=>element.hasAttribute('data-alpha-keyboard-focus')),false,
+  'the explicit keyboard outline clears when focus leaves the heading');
  assert.equal(await page.locator('#scene-position').innerText(),'Scene 12 of 12','Shift+Tab does not activate the scene control');
  assert.deepEqual(await page.evaluate(()=>Object.keys(localStorage).sort().map(key=>[key,localStorage.getItem(key)])),beforeKeys,
   'the child review does not add or rewrite storage');

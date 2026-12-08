@@ -41,29 +41,51 @@ export async function exerciseE05E04TouchLoop(page,{width,height,maxE05Swipes,ma
   const dispatchTouch=(type,x,y)=>cdp.send('Input.dispatchTouchEvent',{
     type,touchPoints:type==='touchEnd'?[]:[{x,y,id:1,radiusX:3,radiusY:3,force:1}],pointerType:'touch'
   });
-  const gesture=async(container,direction)=>{
+  const gesture=async(container,direction,gap)=>{
     const viewport=await page.evaluate(()=>({width:innerWidth,height:innerHeight}));
     const host=await frame.evaluate(element=>{
       const rect=element.getBoundingClientRect();return {x:rect.x,y:rect.y,width:rect.width,height:rect.height};
     });
+    const distance=Math.max(40,gap+24);
     let x,startY,endY;
     if(container==='child'){
       const visibleTop=Math.max(0,host.y+1),visibleBottom=Math.min(viewport.height,host.y+host.height-1);
-      x=host.x+3;startY=Math.max(visibleTop+12,visibleBottom-16);endY=Math.min(visibleBottom-12,visibleTop+24);
-      const safe=await e05.locator('body').evaluate((body,{x,y})=>{
-        const hit=document.elementFromPoint(x,y);
-        return hit&&!hit.closest('a,button,summary,input,select,textarea');
-      },{x:3,y:startY-host.y-1});
-      assert.equal(safe,true,'touch scroll begins in non-actionable E05 content');
+      x=host.x+3;
+      if(direction==='up'){
+        startY=Math.max(visibleTop+36,visibleBottom-16);
+        endY=Math.max(visibleTop+24,startY-distance);
+      }else{
+        startY=Math.min(visibleBottom-36,visibleTop+24);
+        endY=Math.min(visibleBottom-16,startY+distance);
+      }
+      const hitTargets=await e05.locator('body').evaluate((body,{x,startY,endY,hostY})=>{
+        const hit=y=>{
+          const element=document.elementFromPoint(x,y-hostY-1);
+          return {safe:!!element&&!element.closest('a,button,summary,input,select,textarea'),
+            tag:element?.tagName||'',id:element?.id||''};
+        };
+        return {start:hit(startY),end:hit(endY)};
+      },{x:3,startY,endY,hostY:host.y});
+      assert.equal(hitTargets.start.safe,true,'touch scroll begins in non-actionable E05 content');
+      assert.equal(hitTargets.end.safe,true,'touch scroll ends in non-actionable E05 content');
     }else{
-      x=4;startY=viewport.height-24;endY=45;
-      const safe=await page.evaluate(({x,y})=>{
-        const hit=document.elementFromPoint(x,y);
-        return hit&&!hit.closest('a,button,input,select,textarea,iframe');
-      },{x,y:startY});
-      assert.equal(safe,true,'launcher scroll begins outside its controls and E05 iframe');
+      x=4;
+      if(direction==='up'){
+        startY=viewport.height-24;endY=Math.max(45,startY-distance);
+      }else{
+        startY=45;endY=Math.min(viewport.height-24,startY+distance);
+      }
+      const hitTargets=await page.evaluate(({x,startY,endY})=>{
+        const safe=y=>{
+          const element=document.elementFromPoint(x,y);
+          return {safe:!!element&&!element.closest('a,button,input,select,textarea,iframe'),
+            tag:element?.tagName||'',id:element?.id||''};
+        };
+        return {start:safe(startY),end:safe(endY)};
+      },{x,startY,endY});
+      assert.equal(hitTargets.start.safe,true,'launcher scroll begins outside its controls and E05 iframe');
+      assert.equal(hitTargets.end.safe,true,'launcher scroll ends outside its controls and E05 iframe');
     }
-    if(direction==='down')[startY,endY]=[endY,startY];
     await dispatchTouch('touchStart',x,startY);await pause(60);
     await dispatchTouch('touchMove',x,endY);await pause(60);
     await dispatchTouch('touchEnd',x,endY);await pause(220);
@@ -73,11 +95,17 @@ export async function exerciseE05E04TouchLoop(page,{width,height,maxE05Swipes,ma
     for(let index=0;index<12;index++){
       const before=await snapshot(selector);
       if(before.visibleInChild&&before.visibleOnScreen)return {before,swipes};
-      let container,direction='up';
-      if(before.host.bottom>before.parent.innerHeight){container='parent';}
-      else if(!before.visibleInChild){container='child';direction=before.child.bottom>before.child.innerHeight?'up':'down';}
-      else {container='parent';direction=before.screen.y+before.screen.height>before.parent.innerHeight?'up':'down';}
-      await gesture(container,direction);
+      let container,direction='up',gap=0;
+      if(before.host.bottom>before.parent.innerHeight){
+        container='parent';gap=before.host.bottom-before.parent.innerHeight;
+      }else if(!before.visibleInChild){
+        container='child';direction=before.child.bottom>before.child.innerHeight?'up':'down';
+        gap=direction==='up'?before.child.bottom-before.child.innerHeight:-before.child.top;
+      }else{
+        container='parent';direction=before.screen.y+before.screen.height>before.parent.innerHeight?'up':'down';
+        gap=direction==='up'?before.screen.y+before.screen.height-before.parent.innerHeight:-before.screen.y;
+      }
+      await gesture(container,direction,Math.max(0,gap));
       const after=await snapshot(selector);
       assert.ok(after.child.scrollY!==before.child.scrollY||after.parent.scrollY!==before.parent.scrollY,
         `${label} manual ${container} touch swipe must scroll a page`);

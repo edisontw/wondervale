@@ -28,7 +28,7 @@ button:focus-visible{outline:3px solid #b47820;outline-offset:2px}
 .storage-note{margin:.25rem 0;color:#52645c;font-size:.72rem}
 .alpha-chronicle{margin:.55rem 0;padding:.65rem .8rem;border:1px solid #b5c4b8;border-radius:.55rem;background:#eef2ec}
 .alpha-chronicle h2{margin:.1rem 0 .45rem;font-size:1.05rem}
-.alpha-chronicle h2:focus-visible{outline:3px solid #b47820;outline-offset:2px}
+.alpha-chronicle h2:focus-visible,.alpha-chronicle h2[data-alpha-keyboard-focus]{outline:3px solid #b47820;outline-offset:2px}
 .alpha-chronicle p{margin:.35rem 0}
 .alpha-chronicle ol{margin:.35rem 0;padding-left:1.6rem}
 .alpha-chronicle li{margin:.3rem 0}

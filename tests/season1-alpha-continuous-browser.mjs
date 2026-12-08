@@ -310,15 +310,26 @@ try{
     await e11.getByRole('button',{name:'Check the current loop',exact:true}).click();
     assert.match(await e11.locator('#loop-status').innerText(),/YES — FICTIONAL ONLY/);
     const reviewFinale=e11.getByRole('button',{name:'Review NONCANONICAL finale',exact:true});
-    await reviewFinale.focus();
+    let reviewTabs=0;
+    while(reviewTabs<120&&!(await reviewFinale.evaluate(el=>el===document.activeElement&&el.matches(':focus-visible')))){
+      await page.keyboard.press('Tab');reviewTabs++;
+    }
+    assert.equal(await reviewFinale.evaluate(el=>el===document.activeElement&&el.matches(':focus-visible')),true,
+      `Tab reaches E11 Review with visible keyboard focus after ${reviewTabs} presses`);
     await page.keyboard.press('Enter');
     const alphaPanel=page.locator('[aria-label="Read-only Season 1 Alpha Chronicle"]');
     await alphaPanel.waitFor({state:'visible'});
     const chronicleHeading=alphaPanel.locator('#alpha-chronicle-heading');
     assert.equal(await chronicleHeading.evaluate(el=>el===document.activeElement),true,
       'the keyboard review moves focus to the newly shown parent Chronicle heading');
-    assert.ok(await chronicleHeading.evaluate(el=>el.matches(':focus-visible')),
-      'the focused Chronicle heading has a visible keyboard indicator');
+    const headingFocusStyle=await chronicleHeading.evaluate(el=>({
+      keyboardIndicator:el.hasAttribute('data-alpha-keyboard-focus'),
+      outlineStyle:getComputedStyle(el).outlineStyle,outlineWidth:parseFloat(getComputedStyle(el).outlineWidth)
+    }));
+    assert.equal(headingFocusStyle.keyboardIndicator,true,
+      'the trusted keyboard review marks the new parent heading for visible focus');
+    assert.equal(headingFocusStyle.outlineStyle,'solid');
+    assert.ok(headingFocusStyle.outlineWidth>=3,JSON.stringify(headingFocusStyle));
     const chronicleHeadingBounds=await chronicleHeading.evaluate(el=>{
       const rect=el.getBoundingClientRect();
       return {left:rect.left,top:rect.top,right:rect.right,bottom:rect.bottom};
@@ -333,6 +344,8 @@ try{
       'Shift+Tab from the Chronicle reaches the parent Previous scene control');
     assert.ok(await page.locator('#previous-scene').evaluate(el=>el.matches(':focus-visible')),
       'Previous scene receives visible reverse keyboard focus');
+    assert.equal(await chronicleHeading.evaluate(el=>el.hasAttribute('data-alpha-keyboard-focus')),false,
+      'the explicit keyboard outline clears after reverse navigation');
     assert.equal(await page.locator('#scene-position').innerText(),'Scene 12 of 12',
       'reverse navigation does not activate Previous scene');
     assert.match(await alphaPanel.innerText(),/E02\/E03 prerequisites replay-checked/);
