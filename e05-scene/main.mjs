@@ -184,11 +184,12 @@ function render(){
   extended?encodeMemoryGardenShortcut(linkedE04,state,linkedE06,linkedE07):
   encodeMemoryStationGardenTransfer(linkedE04,state,linkedE06));
  const memoryLink=$('e04-return'),memoryContext=$('e04-context');
- memoryLink.hidden=!memoryFragment;memoryContext.hidden=!memoryFragment;
+ const e04ReviewFragment=memoryFragment||(alphaE04Arrival?location.hash:'');
+ memoryLink.hidden=!e04ReviewFragment;memoryContext.hidden=!memoryFragment;
  if(memoryFragment){
-  memoryLink.href='../season-alpha/e04-paper-review.html'+memoryFragment;
   memoryContext.textContent='E04 PAPER: two sincere attributed memories remain undated; EARLIER/LATER unsupported. Milo marked both UNKNOWN. No canonical E04 completion or station rights.';
  }
+ if(e04ReviewFragment)memoryLink.href='../season-alpha/e04-paper-review.html'+e04ReviewFragment;
  const earned=encodeStationGardenTransfer(state,linkedE06);
  const fragment=earned&&(linkedE04?memoryFragment:earned),link=$('e06-paper');
   link.hidden=!fragment;

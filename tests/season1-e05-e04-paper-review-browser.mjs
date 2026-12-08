@@ -66,6 +66,19 @@ try{
   assert.equal(await page.locator('#station-memory').innerText(),'');
   assert.match(await page.locator('#blocked').innerText(),/not shown as completed/);
   assert.equal(await page.evaluate(()=>localStorage.length+sessionStorage.length),0);
+
+  // An invalid Alpha-specific source cannot expose the E04 return link or recap.
+  await page.goto(base+'/e05-scene/#alpha-e04-e05=not-a-record',{waitUntil:'domcontentloaded'});
+  await page.locator('#guard').waitFor({state:'visible'});
+  assert.equal(await page.locator('#e04-return').isVisible(),false,
+    'E05 does not show the read-only return for an invalid Alpha handoff');
+  await page.goto(base+'/season-alpha/e04-paper-review.html#alpha-e04-e05=not-a-record');
+  await page.locator('#blocked').waitFor({state:'visible'});
+  assert.equal(await page.locator('#review').isVisible(),false);
+  assert.equal(await page.locator('#station-memory').innerText(),'');
+  assert.match(await page.locator('#blocked').innerText(),/not shown as completed/);
+  assert.equal(await page.evaluate(()=>localStorage.length+sessionStorage.length),0);
+
   const authoring=await context.request.get(base+'/authoring-labs/arc1-memory-station-handoff.html');
   assert.equal(authoring.status(),404,'authoring UI remains absent from this isolated preview');
   assert.deepEqual(errors,[]);

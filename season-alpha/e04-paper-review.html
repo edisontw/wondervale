@@ -58,6 +58,10 @@
     import * as E05 from '../e05-scene/scene-model.mjs';
     import * as E06 from '../e06-scene/scene-model.mjs';
     import {E04_ALPHA_PACK} from './e04-script-model.mjs';
+    import {E04_KEY} from '../engine/s01e04-handoff.mjs';
+    import {replayChronology,chronicleProjection} from '../engine/s01e04-chronology.mjs';
+    import {MEMORIES} from '../engine/arc1-memory-station-handoff-model.mjs';
+    import {validateE04AlphaHandoff} from './e04-e05-handoff.mjs';
     import {decodeMemoryLantern} from '../authoring-labs/e04-e08-scene-transfer.mjs';
     import {decodeMemoryGardenShortcut} from '../authoring-labs/e04-e07-scene-transfer.mjs';
     import {decodeMemoryStationGardenTransfer} from '../authoring-labs/e04-e06-scene-transfer.mjs';
@@ -71,14 +75,31 @@
     const incoming=decodeMemoryLantern(location.hash)||
       decodeMemoryGardenShortcut(location.hash)||
       decodeMemoryStationGardenTransfer(location.hash);
-    const e04=incoming&&E04.view(incoming.e04);
-    const e05=incoming&&E05.view(incoming.e05);
-    const e06=incoming&&E06.view(incoming.e06);
+    const alphaHandoff=fromE05&&validateE04AlphaHandoff(location.hash,localStorage);
+    const alphaState=alphaHandoff&&replayChronology(alphaHandoff.record.history,E04_ALPHA_PACK,'draft_preview');
+    const alphaChronicle=alphaState&&chronicleProjection(alphaState,E04_ALPHA_PACK);
+    const alphaE04=alphaChronicle?.complete?{
+      stage:'e04',paperReady:true,
+      timeline:{finishedPaper:true,slots:{station:'unknown',garden:'unknown'}},
+      sourceDates:alphaChronicle.uncertain.includes('undated-way-photo')?'UNKNOWN':null,
+      e04CanonicalComplete:false,canonicalEvents:alphaChronicle.canonicalEvents,
+      unlocks:[],rights:[],
+      memoryCards:Object.fromEntries(Object.entries(MEMORIES).map(([key,memory])=>[key,{
+        speaker:memory.speaker,sourceId:memory.sourceId,
+        text:alphaState.memoryViewed.includes(key)?memory.text:null
+      }])),
+      paperNote:'PAPER ONLY: both E03 memories are sincere and undated. Relative order UNKNOWN. Try a removable station model; do not claim a real route or unlock.'
+    }:null;
+    const alphaE05=alphaHandoff&&E05.view(E05.fresh());
+    const alphaE06=alphaHandoff&&E06.view(E06.fresh());
+    const e04=incoming?E04.view(incoming.e04):alphaE04;
+    const e05=incoming?E05.view(incoming.e05):alphaE05;
+    const e06=incoming?E06.view(incoming.e06):alphaE06;
     const emptyBoundary=view=>!!view&&
       Array.isArray(view.canonicalEvents)&&view.canonicalEvents.length===0&&
       Array.isArray(view.unlocks)&&view.unlocks.length===0&&
       Array.isArray(view.rights)&&view.rights.length===0;
-    const valid=fromE05&&!!incoming&&e04?.stage==='e04'&&e04.paperReady===true&&
+    const validState=e04?.stage==='e04'&&e04.paperReady===true&&
       e04.timeline?.finishedPaper===true&&e04.timeline.slots?.station==='unknown'&&
       e04.timeline.slots?.garden==='unknown'&&e04.sourceDates==='UNKNOWN'&&
       e04.e04CanonicalComplete===false&&e05?.e06Unlocked===false&&
@@ -86,6 +107,12 @@
       e06?.productionEntryReady===false&&e06.e07Unlocked===false&&
       emptyBoundary(e04)&&emptyBoundary(e05)&&emptyBoundary(e06)&&
       ['station','garden'].every(key=>typeof e04.memoryCards?.[key]?.text==='string');
+    const validTransfer=fromE05&&!!incoming&&validState;
+    const validAlpha=fromE05&&alphaHandoff?.mode==='noncanonical_alpha_paper'&&
+      alphaHandoff.chronicle?.complete===true&&alphaHandoff.chronicle.canonicalEvents?.length===0&&
+      alphaChronicle?.complete===true&&alphaChronicle.canonicalEvents?.length===0&&
+      localStorage.getItem(E04_KEY)===null&&validState;
+    const valid=validTransfer||validAlpha;
 
     if(!valid){
       $('blocked').textContent='No replay-verified E05 PAPER return is available. The E04 memories are not shown as completed.';

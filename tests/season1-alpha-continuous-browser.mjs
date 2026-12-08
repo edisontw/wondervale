@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import {mkdir} from 'node:fs/promises';
 import {chromium} from 'playwright';
+import {E04_KEY} from '../engine/s01e04-handoff.mjs';
 import {playAlphaE01ToE04,E02_SAVE_KEY,E03_SAVE_KEY} from './helpers/season1-alpha-e01-e04.mjs';
 
 const alphaBase=process.env.WONDERVALE_ALPHA_TEST_URL||'http://127.0.0.1:4174';
@@ -80,6 +81,57 @@ try{
     assert.match(await e05.locator('#e04-alpha-note').innerText(),/Market coordinator:.*Garden resident:.*Version 1.*Version 2.*Not sure yet/);
     await recall.locator('summary').click();
     assert.equal(await recall.evaluate(el=>el.open),false);
+    const originalViewport={width,height};
+    const e04KeyBefore=await page.evaluate(key=>localStorage.getItem(key),E04_KEY);
+    assert.equal(e04KeyBefore,null,'the Alpha handoff carries no E04 production record');
+    const storageBeforeReview=await page.evaluate(()=>{
+      const snapshot=store=>Object.fromEntries(Array.from({length:store.length},(_,index)=>store.key(index))
+        .sort().map(key=>[key,store.getItem(key)]));
+      return {local:snapshot(localStorage),session:snapshot(sessionStorage)};
+    });
+    await page.setViewportSize({width:320,height:568});
+    const e04Return=e05.locator('#e04-return');
+    await e04Return.waitFor({state:'visible'});
+    const e04ReturnHref=await e04Return.getAttribute('href');
+    assert.match(e04ReturnHref,/^\.\.\/season-alpha\/e04-paper-review\.html#alpha-e04-e05=/,
+      'the replay-validated Alpha source opens the read-only review route');
+    await e04Return.tap();
+    await page.waitForFunction(()=>{
+      const scene=document.querySelector('iframe[data-frame-key="e05"]');
+      try{return new URL(scene.contentWindow.location.href).pathname==='/season-alpha/e04-paper-review.html';}
+      catch{return false;}
+    });
+    await e05.locator('#review').waitFor({state:'visible'});
+    assert.equal(await e05.locator('h1').innerText(),'E04 · Read the two memories again');
+    assert.equal(await e05.locator('#station-heading').innerText(),'Market coordinator');
+    assert.equal(await e05.locator('#station-memory').innerText(),'I remember a way to the station.');
+    assert.equal(await e05.locator('#station-source').innerText(),'S01E03-COORDINATOR-009');
+    assert.equal(await e05.locator('#garden-heading').innerText(),'Garden resident');
+    assert.equal(await e05.locator('#garden-memory').innerText(),'I remember a way to the garden.');
+    assert.equal(await e05.locator('#garden-source').innerText(),'S01E03-RESIDENT-001');
+    assert.match(await e05.locator('#e04-summary').innerText(),/Relative order UNKNOWN/);
+    assert.match(await e05.locator('#photo-state').innerText(),/Undated photo: way sign.*date UNKNOWN/);
+    assert.match(await e05.locator('#boundary').innerText(),/E04 canonical completion: false.*E05 production unlock: false.*Canon events and unlocks: 0/);
+    assert.equal(await e05.locator('input,button').count(),0,'the recap remains read-only');
+    assert.equal(await e05.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,
+      'the recap has no horizontal overflow at 320px');
+    await e05.locator('#e05-independent').tap();
+    await page.waitForFunction(()=>{
+      const scene=document.querySelector('iframe[data-frame-key="e05"]');
+      try{return new URL(scene.contentWindow.location.href).pathname==='/e05-scene/';}
+      catch{return false;}
+    });
+    await e05.locator('#e04-return').waitFor({state:'visible'});
+    assert.match(await e05.locator('#guard').innerText(),/Production E05 LOCKED.*E04 canonical completion absent.*E06 NOT UNLOCKED/);
+    assert.deepEqual(await page.evaluate(()=>{
+      const snapshot=store=>Object.fromEntries(Array.from({length:store.length},(_,index)=>store.key(index))
+        .sort().map(key=>[key,store.getItem(key)]));
+      return {local:snapshot(localStorage),session:snapshot(sessionStorage)};
+    }),storageBeforeReview,
+      'opening and returning from the E04 recap adds no storage writes');
+    assert.equal(await page.evaluate(key=>localStorage.getItem(key),E04_KEY),null,
+      'the Alpha recap does not create an E04 production record');
+    await page.setViewportSize(originalViewport);
     await mkdir('test-results',{recursive:true});
     await page.screenshot({path:`test-results/season1-alpha-e04-e05-earned-${viewportTag}.png`});
     const e05act=async(scene,type,extra={})=>{
