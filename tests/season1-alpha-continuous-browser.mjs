@@ -113,7 +113,7 @@ try{
     assert.match(await e05.locator('#photo-state').innerText(),/Undated photo: way sign.*date UNKNOWN/);
     assert.match(await e05.locator('#boundary').innerText(),/E04 canonical completion: false.*E05 production unlock: false.*Canon events and unlocks: 0/);
     assert.equal(await e05.locator('input,button').count(),0,'the recap remains read-only');
-    assert.equal(await e05.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,
+    assert.equal(await e05.locator('html').evaluate(el=>el.scrollWidth<=el.ownerDocument.defaultView.innerWidth+1),true,
       'the recap has no horizontal overflow at 320px');
     await e05.locator('#e05-independent').tap();
     await page.waitForFunction(()=>{
