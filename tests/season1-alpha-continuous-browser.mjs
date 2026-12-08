@@ -9,15 +9,51 @@ const otherOrigin=process.env.WONDERVALE_OTHER_ORIGIN||'http://127.0.0.1:4173';
 const width=Number(process.env.WONDERVALE_ALPHA_WIDTH||568);
 const height=Number(process.env.WONDERVALE_ALPHA_HEIGHT||320);
 const viewportTag=`${width}x${height}`;
+const playerPackageMode=process.env.WONDERVALE_ALPHA_PLAYER_PACKAGE==='1';
+const unexpectedHttpRequests=new Set();
 const browser=await chromium.launch({headless:true});
 try{
   const context=await browser.newContext({viewport:{width,height},reducedMotion:'reduce',hasTouch:true});
   try{
+    if(playerPackageMode){
+      const allowedOrigins=new Set([new URL(alphaBase).origin,new URL(otherOrigin).origin]);
+      context.on('request',request=>{
+        const url=new URL(request.url());
+        if(['http:','https:'].includes(url.protocol)&&!allowedOrigins.has(url.origin))
+          unexpectedHttpRequests.add(url.href);
+      });
+    }
     const outside=await context.newPage();
     assert.equal((await outside.goto(otherOrigin+'/'))?.status(),200);
     const outsideSentinels=[[E02_SAVE_KEY,'isolated-E02'],[E03_SAVE_KEY,'isolated-E03']];
     await outside.evaluate(items=>items.forEach(([key,value])=>localStorage.setItem(key,value)),outsideSentinels);
     const outsideOrigin=await outside.evaluate(()=>location.origin);
+    if(playerPackageMode){
+      assert.equal(new URL(alphaBase).pathname,'/',
+        'player package mode must serve the staged site at its root origin');
+      for(const route of [
+        '/season-alpha/e04-preview.html',
+        '/e04/authoring-ui.html',
+        '/authoring-labs/arc1-memory-station-handoff.html',
+        '/tests/season1-alpha-continuous-browser.mjs',
+        '/.git/config'
+      ]){
+        const response=await context.request.get(new URL(route,alphaBase).href);
+        assert.equal(response.status(),404,`player package must omit ${route}`);
+      }
+      const launcherResponse=await context.request.get(new URL('/season-alpha/',alphaBase).href);
+      assert.equal(launcherResponse.status(),200,'staged launcher route must be present');
+      const launcherHtml=await launcherResponse.text();
+      assert.match(launcherHtml,/src=["']\.\/main\.mjs["']/,
+        'candidate mode uses the normal /season-alpha/ entry route');
+      const launcherRuntime=await context.request.get(new URL('/season-alpha/main.mjs',alphaBase).href);
+      assert.equal(launcherRuntime.status(),200,'staged launcher runtime must be present');
+      const runtimeText=await launcherRuntime.text();
+      assert.match(runtimeText,/url:'\.\/e04-paper-player\.html'/,
+        'candidate launcher must route slot 4 to the PAPER player');
+      assert.doesNotMatch(runtimeText,/url:'\.\/e04-preview\.html'/,
+        'candidate launcher must not point at the authoring preview');
+    }
     const page=await context.newPage();
     const {frame,ready:open,errors,e02Stored,e03Stored}=await playAlphaE01ToE04(page,alphaBase);
     const hit=async(root,key)=>{
@@ -602,6 +638,9 @@ try{
       'the production-preview origin keeps its independent save sentinels');
     assert.notEqual(await page.evaluate(()=>location.origin),outsideOrigin);
     assert.deepEqual(errors,[],'full E01-E11 alpha journey page errors');
+    if(playerPackageMode)
+      assert.deepEqual([...unexpectedHttpRequests],[],
+        'player package browser requests stayed on the staged and isolated sentinel origins');
     const pageWidth=await page.evaluate(()=>({viewport:innerWidth,document:document.documentElement.scrollWidth}));
     assert.ok(pageWidth.document<=pageWidth.viewport+1,`Alpha page has no horizontal overflow at ${viewportTag}`);
     console.log(`Season 1 Alpha Chromium PASS at ${viewportTag}: one child-played E01→E11 journey, E04 replay-earned Station handoff, E06 session continuity, corrected world evidence, E11 FIRST/NOW, isolated browser storage, readable Chronicle`);

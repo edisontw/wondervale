@@ -1,6 +1,9 @@
 // Actual child-operated E01 -> E04 Alpha start, reusable by the full-season journey.
 import assert from 'node:assert/strict';
 import {mkdir,readFile} from 'node:fs/promises';
+import {E04_KEY} from '../../engine/s01e04-handoff.mjs';
+import {DRAFT_KEY} from '../../engine/s01e04-chronology.mjs';
+import {ALPHA_HANDOFF_KEY} from '../../season-alpha/e04-e05-handoff.mjs';
 
 export const E01_SAVE_KEY='wondervale-progress-v1';
 export const E02_SAVE_KEY='wondervale-s01e02-progress-v1';
@@ -152,6 +155,53 @@ export async function playAlphaE01ToE04(page,alphaBase=process.env.WONDERVALE_AL
 
   await page.locator('#scene-steps [data-slot="4"]').click();await ready(4,'e04');
   const e04=frame('e04');
+  if(process.env.WONDERVALE_ALPHA_PLAYER_PACKAGE==='1'){
+    const e04Url=await page.locator('iframe[data-frame-key="e04"]').evaluate(element=>element.contentWindow.location.href);
+    assert.equal(new URL(e04Url).pathname,'/season-alpha/e04-paper-player.html',
+      `player package mode requires slot 4 to open the E04 PAPER player; launcher opened ${e04Url}`);
+    await e04.getByRole('heading',{name:'E04 · Everyone Remembers It Differently'}).waitFor();
+    assert.match(await e04.locator('main').innerText(),/fictional script model, not historical evidence/);
+    for(const which of ['station','garden'])
+      await e04.locator(`button[data-action="inspect-memory"][data-which="${which}"]`).click();
+    assert.equal(await e04.locator('#memory-quote-station').innerText(),'I remember a way to the station.');
+    assert.equal(await e04.locator('#memory-quote-garden').innerText(),'I remember a way to the garden.');
+    for(const id of ['station-route-copy','garden-route-update','undated-way-photo'])
+      await e04.locator(`button[data-action="inspect-card"][data-id="${id}"]`).click();
+    await e04.locator('button[data-action="inspect-clue"][data-id="version-mark"]').click();
+    await e04.locator('button[data-action="place"][data-id="station-route-copy"][data-slot="later"]').click();
+    await e04.locator('button[data-action="place"][data-id="garden-route-update"][data-slot="earlier"]').click();
+    await e04.locator('button[data-action="place"][data-id="undated-way-photo"][data-slot="earlier"]').click();
+    assert.equal(await e04.locator('#explain').isDisabled(),true,
+      'package E04 PAPER player must reject the unsupported first order');
+    await e04.locator('button[data-action="place"][data-id="station-route-copy"][data-slot="earlier"]').click();
+    await e04.locator('button[data-action="place"][data-id="garden-route-update"][data-slot="later"]').click();
+    await e04.locator('button[data-action="place"][data-id="undated-way-photo"][data-slot="uncertain"]').click();
+    await e04.locator('#explain').click();await e04.locator('#chronicle').click();
+    const e04Chronicle=await e04.locator('#chronicle-panel').innerText();
+    assert.match(e04Chronicle,/Earlier and later show source order, not confirmed calendar dates/);
+    assert.match(e04Chronicle,/Not sure yet:[\s\S]*Undated photo: way sign/);
+    assert.match(e04Chronicle,/Neither memory has a verified date/);
+    await e04.locator('#finish').click();
+    await e04.locator('#e05-handoff').waitFor({state:'visible'});
+    assert.match(await e04.locator('#boundary').innerText(),
+      /E04 canonical events: 0.*E04 production completion: false.*E04_KEY set: false/);
+    const paperStorage=await page.evaluate(({e02Key,e03Key,e04Key,draftKey,alphaKey})=>({
+      e02:JSON.parse(localStorage.getItem(e02Key)),e03:JSON.parse(localStorage.getItem(e03Key)),
+      e04:localStorage.getItem(e04Key),draft:JSON.parse(localStorage.getItem(draftKey)),
+      handoff:JSON.parse(localStorage.getItem(alphaKey))
+    }),{e02Key:E02_SAVE_KEY,e03Key:E03_SAVE_KEY,e04Key:E04_KEY,draftKey:DRAFT_KEY,alphaKey:ALPHA_HANDOFF_KEY});
+    assert.deepEqual(paperStorage.e02,e02Stored,'E04 PAPER actions preserve E02 progress');
+    assert.deepEqual(paperStorage.e03,e03Stored,'E04 PAPER actions preserve E03 progress');
+    assert.equal(paperStorage.e04,null,'E04 PAPER actions do not write canonical E04 progress');
+    assert.equal(paperStorage.draft.phase,'completed');
+    assert.equal(paperStorage.handoff.mode,'noncanonical_alpha_paper');
+    assert.equal(Object.hasOwn(paperStorage.handoff,'unlocks'),false);
+    await e04.locator('#e05-handoff').click();await ready(5,'e05');
+    const e05=frame('e05');
+    await e05.locator('#e04-alpha-arrival').waitFor({state:'visible'});
+    assert.match(await e05.locator('#guard').innerText(),/Production E05 LOCKED/);
+    return {frame,ready,errors,e01Ledger,e02Stored,e03Stored,e04Chronicle,outsideSentinels:null,outsideOrigin:null};
+  }
   await e04.getByRole('heading',{name:'Source cards',exact:true}).waitFor();
   assert.match(await e04.locator('.alpha-warning').innerText(),/SYNTHETIC PAPER SOURCES.*OWNER-SELECTED FICTIONAL SCRIPT MODEL.*NOT HISTORICAL EVIDENCE/);
   const e04Initial=await e04.locator('#e04-preview').innerText();
