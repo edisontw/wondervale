@@ -125,4 +125,85 @@ try{
  console.log('E07 keyboard wrong-first recovery PASS: '+JSON.stringify({openingCases,blocked,
   first:await page.locator('#first').innerText(),now:await page.locator('#now').innerText()}));
  }finally{await context.close();}
+
+ const alphaContext=await browser.newContext({viewport:{width:568,height:320},reducedMotion:'reduce'});
+ try{
+  const alphaPage=await alphaContext.newPage(),alphaErrors=[],externalRequests=[];
+  alphaPage.on('pageerror',error=>alphaErrors.push(error.message));
+  alphaPage.on('request',request=>{
+   if(new URL(request.url()).origin!==new URL(base).origin)externalRequests.push(request.url());
+  });
+  assert.equal((await alphaPage.goto(base+'/season-alpha/',{waitUntil:'networkidle'}))?.status(),200,
+   'the packaged Alpha launcher entry is available');
+  const activeAlpha=()=>alphaPage.evaluate(()=>{
+   const frame=document.querySelector('iframe[data-frame-key="e07"]');
+   const outer=document.activeElement,inner=outer===frame?frame.contentDocument?.activeElement:null;
+   return {slot:outer.dataset?.slot||null,key:inner?.dataset?.key||null,
+    focusVisible:(inner||outer).matches(':focus-visible')};
+  });
+  for(let attempt=0;attempt<8;attempt++)await alphaPage.keyboard.press('Tab');
+  assert.deepEqual(await activeAlpha(),{slot:'8',key:null,focusVisible:true},
+   'native Tab gives E07 slot 8 visible focus from the Alpha launcher');
+  await alphaPage.keyboard.press('Enter');
+  const alphaE07=alphaPage.frameLocator('iframe[data-frame-key="e07"]');
+  await alphaE07.locator('[data-key="start"]').waitFor({state:'visible'});
+  const tabToAlphaE07=async key=>{
+   for(let attempt=0;attempt<100;attempt++){
+    const state=await activeAlpha();
+    if(state.key===key)return state;
+    await alphaPage.keyboard.press('Tab');
+   }
+   assert.fail('Alpha keyboard Tab could not reach E07 '+key+': '+JSON.stringify(await activeAlpha()));
+  };
+  const activateAlphaE07=async key=>{
+   const state=await tabToAlphaE07(key);
+   assert.equal(state.focusVisible,true,key+' has visible keyboard focus in Alpha E07');
+   const action=alphaE07.locator('[data-key="'+key+'"]');
+   assert.equal(await action.isEnabled(),true,key+' is enabled in Alpha E07');
+   await alphaPage.keyboard.press('Enter');
+  };
+  await activateAlphaE07('start');
+  const firstLearningRoute=[
+   ['walk-shared',/I walk to the shared path/],
+   ['inspect-shared',/Someone else uses this path/],
+   ['walk-channel',/I walk to the channel/],
+   ['inspect-channel',/Water needs a way too/],
+   ['walk-workbench',/I walk to the workbench/],
+   ['test-milo',/It works for me/],
+   ['test-resident',/The other traveler must stop\. The path is blocked\./],
+   ['test-water',/Water meets the connector\. It needs a way\./]
+  ];
+  for(const [key,expected] of firstLearningRoute){
+   await activateAlphaE07(key);
+   assert.match(await alphaE07.locator('#line').innerText(),expected,
+    key+' keeps the keyboard story feedback in order');
+  }
+  const firstWaterFeedback=await alphaE07.locator('#dialogue').evaluate(dialogue=>{
+   const rect=dialogue.getBoundingClientRect();
+   return {text:dialogue.innerText.trim(),live:dialogue.getAttribute('aria-live'),
+    inline:document.querySelector('#dialogue-inline').contains(dialogue),
+    visible:rect.width>0&&rect.height>0&&rect.bottom>0&&rect.top<innerHeight&&rect.right>0&&rect.left<innerWidth,
+    rect:{left:Math.round(rect.left),right:Math.round(rect.right),top:Math.round(rect.top),bottom:Math.round(rect.bottom)},
+    viewport:{width:innerWidth,height:innerHeight},scrollY};
+  });
+  assert.equal(firstWaterFeedback.text,'Finn: Water meets the connector. It needs a way.');
+  assert.equal(firstWaterFeedback.live,'polite','the feedback remains announced as it moves');
+  assert.equal(firstWaterFeedback.inline,true,'the first water failure moves beside its tests and next choices');
+  assert.equal(firstWaterFeedback.visible,true,JSON.stringify(firstWaterFeedback));
+  const nextChoice=await tabToAlphaE07('place-path');
+  assert.equal(nextChoice.focusVisible,true,'the named next choice receives visible keyboard focus');
+  const choice=await alphaE07.locator('[data-key="place-path"]').evaluate(el=>{
+   const r=el.getBoundingClientRect();
+   return {name:el.innerText.trim(),disabled:el.disabled,focusVisible:el.matches(':focus-visible'),
+    visible:r.width>0&&r.height>0&&r.bottom>0&&r.top<innerHeight&&r.right>0&&r.left<innerWidth,
+    rect:{left:Math.round(r.left),right:Math.round(r.right),top:Math.round(r.top),bottom:Math.round(r.bottom)}};
+  });
+  assert.equal(choice.disabled,false);assert.equal(choice.focusVisible,true);assert.equal(choice.visible,true,JSON.stringify(choice));
+  assert.deepEqual(await alphaPage.evaluate(()=>Object.keys(localStorage)),[],
+   'this E07 Alpha preview adds no persistent progress');
+  assert.match(await alphaE07.locator('#stage').innerText(),/production LOCKED/);
+  assert.deepEqual(alphaErrors,[]);assert.deepEqual(externalRequests,[]);
+  console.log('E07 Alpha keyboard feedback PASS: '+JSON.stringify({viewport:{width:568,height:320},
+   feedback:firstWaterFeedback,nextChoice:choice,storageKeys:[],externalRequests,errors:alphaErrors}));
+ }finally{await alphaContext.close();}
 }finally{await browser.close();}
