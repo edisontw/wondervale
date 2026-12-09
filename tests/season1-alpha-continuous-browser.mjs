@@ -415,17 +415,90 @@ try{
     await open(11,'e10');
     const e10=frame('e10');
     assert.match(await e10.locator('#hill-context').innerText(),/Milo inspected 5 fictional clues/);
-    for(const [type,value] of [
+    const refreshNote=e10.locator('#e10-refresh-note');
+    assert.equal(await refreshNote.innerText(),
+      'E10 work is not saved. Refresh starts E10 again. Your E09 clues stay.');
+    assert.equal(await refreshNote.isVisible(),true,'E10 explains its refresh behavior before the first action');
+    if(width===390&&height===844){
+      const measureEntry=async()=>{
+        await e10.locator('[data-action="start"]').scrollIntoViewIfNeeded();
+        return e10.locator('body').evaluate(()=>{
+        const box=element=>{
+          const r=element.getBoundingClientRect();
+          return {top:r.top,bottom:r.bottom,left:r.left,right:r.right,width:r.width,height:r.height};
+        };
+        return {viewport:{width:innerWidth,height:innerHeight},
+          documentWidth:document.documentElement.scrollWidth,
+          note:box(document.querySelector('#e10-refresh-note')),
+          start:box(document.querySelector('[data-action="start"]'))};
+        });
+      };
+      const phoneEntry=await measureEntry();
+      assert.ok(phoneEntry.note.top>=0&&phoneEntry.note.bottom<=phoneEntry.viewport.height,
+        `refresh note is visible beside the first E10 action at 390×844: ${JSON.stringify(phoneEntry)}`);
+      assert.ok(phoneEntry.start.top>=0&&phoneEntry.start.bottom<=phoneEntry.viewport.height,
+        `the first E10 action remains visible with the note at 390×844: ${JSON.stringify(phoneEntry)}`);
+      assert.ok(phoneEntry.note.bottom<=phoneEntry.start.top+1,
+        `the refresh note precedes the first E10 control without overlap: ${JSON.stringify(phoneEntry)}`);
+      await page.setViewportSize({width:1366,height:900});
+      const desktopEntry=await measureEntry();
+      assert.ok(desktopEntry.documentWidth<=desktopEntry.viewport.width+1,
+        `E10 has no desktop horizontal overflow: ${JSON.stringify(desktopEntry)}`);
+      assert.ok(desktopEntry.note.top>=0&&desktopEntry.note.bottom<=desktopEntry.viewport.height&&
+        desktopEntry.start.top>=0&&desktopEntry.start.bottom<=desktopEntry.viewport.height,
+        `refresh note and first action remain visible at desktop size: ${JSON.stringify(desktopEntry)}`);
+      assert.ok(desktopEntry.note.bottom<=desktopEntry.start.top+1,
+        `desktop refresh note precedes the first E10 control without overlap: ${JSON.stringify(desktopEntry)}`);
+      await page.setViewportSize({width,height});
+    }
+    const e10Actions=[
       ['start'],['compare-symbol'],['walk','stone_edge'],['inspect','surface'],['suggest','surface:passing'],
       ['revise','surface:passing:resting'],['walk','quiet_corner'],['hear','quiet'],['place','quiet:shared'],
       ['walk','meeting_edge'],['hear','activity'],['place','activity:shared'],['test-one-slot'],
       ['place','quiet:left'],['place','activity:right'],['walk','notice_wall'],['inspect','holes'],
       ['suggest','holes:display'],['check-source'],['review-tradeoff'],['review'],['finish-paper']
-    ]){
-      const action=e10.locator(`[data-action="${type}"]${value?`[data-value="${value}"]`:''}`);
-      await action.click();
-    }
+    ];
+    const playE10=async()=>{
+      for(const [type,value] of e10Actions){
+        const action=e10.locator(`[data-action="${type}"]${value?`[data-value="${value}"]`:''}`);
+        await action.click();
+      }
+    };
+    await playE10();
     assert.match(await e10.locator('#paper-comparison').innerText(),/FIRST|NOW/);
+    const e10Frame=page.locator('iframe[data-frame-key="e10"]');
+    const e10UrlBeforeReload=await e10Frame.evaluate(iframe=>iframe.contentWindow.location.href);
+    const incomingE09Context=await e10.locator('#hill-context').innerText();
+    const storageBeforeE10Reload=await page.evaluate(()=>{
+      const snapshot=store=>Object.fromEntries(Array.from({length:store.length},(_,index)=>store.key(index))
+        .sort().map(key=>[key,store.getItem(key)]));
+      return {local:snapshot(localStorage),session:snapshot(sessionStorage)};
+    });
+    const e10LoadsBeforeReload=Number(await e10Frame.getAttribute('data-load-count'));
+    await e10Frame.evaluate(iframe=>iframe.contentWindow.location.reload());
+    await page.waitForFunction(count=>Number(document.querySelector('iframe[data-frame-key="e10"]').dataset.loadCount)>count,
+      e10LoadsBeforeReload);
+    assert.equal(await e10Frame.evaluate(iframe=>iframe.contentWindow.location.href),e10UrlBeforeReload,
+      'refresh keeps the earned upstream E09 URL record');
+    assert.match(await e10.locator('#stage').innerText(),/opening/,
+      'refresh clears only E10’s in-memory PAPER work');
+    assert.equal(await refreshNote.isVisible(),true,'the refresh explanation remains visible after Reload');
+    assert.equal(await e10.locator('#e09-return').isVisible(),true,
+      'the child can still return to the earned E09 clues');
+    assert.equal(await e10.locator('#e11-paper').isVisible(),false,
+      'refresh does not restore or imply an E11 handoff');
+    assert.equal(await e10.locator('#hill-context').innerText(),incomingE09Context,
+      'the replay-validated E09 evidence remains in E10 after refresh');
+    assert.deepEqual(await page.evaluate(()=>{
+      const snapshot=store=>Object.fromEntries(Array.from({length:store.length},(_,index)=>store.key(index))
+        .sort().map(key=>[key,store.getItem(key)]));
+      return {local:snapshot(localStorage),session:snapshot(sessionStorage)};
+    }),storageBeforeE10Reload,'E10 refresh changes no E09 or formal progress storage');
+    await playE10();
+    assert.match(await e10.locator('#paper-comparison').innerText(),/FIRST|NOW/,
+      'the child can replay E10 after refresh using the retained E09 context');
+    assert.equal(await e10.locator('#e11-paper').isVisible(),true,
+      'recompleting E10 re-enables its existing PAPER handoff');
     const e11Handoff=e10.locator('#e11-paper');
     const e10Doc=page.frames().find(child=>child.url().includes('/e10-scene/'));
     assert.ok(e10Doc,'the E10 Alpha frame is available for its child handoff');
