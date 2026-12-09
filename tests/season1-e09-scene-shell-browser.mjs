@@ -1,13 +1,18 @@
 import assert from 'node:assert/strict';import {chromium} from 'playwright';
 const base=process.env.TEST_BASE_URL||'http://127.0.0.1:4173',browser=await chromium.launch({headless:true});
 try{
- for(const viewport of [{width:1366,height:900},{width:568,height:320},{width:667,height:375},{width:390,height:844}]){
+ for(const viewport of [{width:1366,height:900},{width:568,height:320},{width:667,height:375},{width:390,height:844},{width:320,height:568}]){
   const context=await browser.newContext({viewport});
   try{
    const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
    assert.equal((await page.goto(base+'/e09-scene/'))?.status(),200);
    await page.evaluate(()=>localStorage.setItem('e09-sentinel','keep'));
    const b=key=>page.locator('[data-key="'+key+'"]');
+   const startBounds=await b('start').evaluate(button=>{
+    const r=button.getBoundingClientRect();return {top:r.top,bottom:r.bottom,viewportHeight:innerHeight};
+   });
+   assert.ok(startBounds.top>=0&&startBounds.bottom<=startBounds.viewportHeight,
+    `fresh E09 start is visible without scrolling at ${viewport.width}x${viewport.height}: ${JSON.stringify(startBounds)}`);
    const hit=async key=>{assert.equal(await b(key).isDisabled(),false,key);await b(key).click();};
    assert.match(await page.locator('.notice').innerText(),/AUTHORING ONLY/);
    assert.match(await page.locator('.notice').innerText(),/closed/i);
@@ -88,5 +93,5 @@ try{
   assert.equal(await p.evaluate(()=>document.activeElement.dataset.anchor),'signpost',
    'the next keyboard step remains reachable after the previous anchor is replaced');
  }finally{await ctx.close();}
- console.log('E09 isolated scene Chromium PASS: four viewports, keyboard, closed stop, gap revision, before/now survey, callback, restart');
+ console.log('E09 isolated scene Chromium PASS: five viewports, keyboard, closed stop, gap revision, before/now survey, callback, restart');
 }finally{await browser.close();}
