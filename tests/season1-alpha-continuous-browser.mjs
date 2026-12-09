@@ -417,7 +417,7 @@ try{
     assert.match(await e10.locator('#hill-context').innerText(),/Milo inspected 5 fictional clues/);
     const refreshNote=e10.locator('#e10-refresh-note');
     assert.equal(await refreshNote.innerText(),
-      'E10 work is not saved. Refresh starts E10 again. Your E09 clues stay.');
+      'Your E10 work is not saved. Choose “Restart story” to start E10 again; your E09 clues stay. If you refresh the whole game, it starts at Scene 1. The E09 clues will be gone, but earlier saves stay.');
     assert.equal(await refreshNote.isVisible(),true,'E10 explains its refresh behavior before the first action');
     if(width===390&&height===844){
       const measureEntry=async()=>{
@@ -464,11 +464,34 @@ try{
         await action.click();
       }
     };
+    const incomingE09Context=await e10.locator('#hill-context').innerText();
+    const storageBeforeE10Restart=await page.evaluate(()=>({
+      local:Object.fromEntries(Array.from({length:localStorage.length},(_,index)=>localStorage.key(index))
+        .sort().map(key=>[key,localStorage.getItem(key)])),
+      session:Object.fromEntries(Array.from({length:sessionStorage.length},(_,index)=>sessionStorage.key(index))
+        .sort().map(key=>[key,sessionStorage.getItem(key)]))
+    }));
+    await e10.locator('[data-action="start"]').click();
+    await e10.locator('[data-action="compare-symbol"]').click();
+    await e10.locator('#restart').click();
+    assert.match(await e10.locator('#stage').innerText(),/opening/,
+      'Restart story clears the unfinished E10 work');
+    assert.equal(await e10.locator('#e09-return').isVisible(),true,
+      'Restart story keeps the linked E09 clues available');
+    assert.equal(await e10.locator('#hill-context').innerText(),incomingE09Context,
+      'Restart story keeps the replay-validated E09 context');
+    assert.equal(await e10.locator('#e11-paper').isVisible(),false,
+      'Restart story does not leave an E11 handoff');
+    assert.deepEqual(await page.evaluate(()=>({
+      local:Object.fromEntries(Array.from({length:localStorage.length},(_,index)=>localStorage.key(index))
+        .sort().map(key=>[key,localStorage.getItem(key)])),
+      session:Object.fromEntries(Array.from({length:sessionStorage.length},(_,index)=>sessionStorage.key(index))
+        .sort().map(key=>[key,sessionStorage.getItem(key)]))
+    })),storageBeforeE10Restart,'Restart story adds no save or unlock writes');
     await playE10();
     assert.match(await e10.locator('#paper-comparison').innerText(),/FIRST|NOW/);
     const e10Frame=page.locator('iframe[data-frame-key="e10"]');
     const e10UrlBeforeReload=await e10Frame.evaluate(iframe=>iframe.contentWindow.location.href);
-    const incomingE09Context=await e10.locator('#hill-context').innerText();
     const storageBeforeE10Reload=await page.evaluate(()=>{
       const snapshot=store=>Object.fromEntries(Array.from({length:store.length},(_,index)=>store.key(index))
         .sort().map(key=>[key,store.getItem(key)]));
