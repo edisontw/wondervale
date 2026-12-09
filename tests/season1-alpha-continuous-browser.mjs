@@ -337,7 +337,11 @@ try{
       local:Object.fromEntries(Array.from({length:localStorage.length},(_,i)=>localStorage.key(i)).sort().map(k=>[k,localStorage.getItem(k)])),
       session:Object.fromEntries(Array.from({length:sessionStorage.length},(_,i)=>sessionStorage.key(i)).sort().map(k=>[k,sessionStorage.getItem(k)]))
     }));
+    // `open` is the E01→E04 helper's readiness waiter; use the actual parent
+    // navigation controls before waiting for the re-entry marker.
+    await page.locator('#previous-scene').click();
     await open(8,'e07');
+    await page.locator('#next-scene').click();
     await open(9,'e08');
     assert.equal(await e08FrameAtReentry.getAttribute('data-load-count'),e08LoadCount,'returning to E08 keeps its live partial PAPER state');
     assert.equal(await recovery.isVisible(),true,'the compact recovery panel remains available after re-entry');
