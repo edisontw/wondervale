@@ -14,7 +14,142 @@ const viewportTag=`${width}x${height}`;
 const playerPackageMode=process.env.WONDERVALE_ALPHA_PLAYER_PACKAGE==='1';
 const unexpectedHttpRequests=new Set();
 const browser=await chromium.launch({headless:true});
+
+// E02's first replayable checkpoint must fail closed when this browser refuses
+// its episode-local save. Keep the test on the actual Alpha entry and inject
+// the failure only into the E02 frame's own save key.
+async function verifyE02QuotaRecovery(browser){
+  const saveKey='wondervale-s01e02-progress-v1';
+  const e01Key='wondervale-progress-v1';
+  const e03Key='wondervale-s01e03-progress-v1';
+  const warning='Saving is unavailable in this browser session. You can continue, but this progress may not survive a reload.';
+  const e01Fixture={schemaVersion:1,contentVersion:'s01e01-script-v1',
+    ledger:['episode_completed:s01e01','s01e01_town_square_old_marker_revealed','s01e01_old_route_points_toward_riverside'],
+    checkpoint:{phase:'completed'},preferences:{audio:false,motion:false,motor:false}};
+  const entry=new URL('/season-alpha/',alphaBase).href;
+  const errors=[];
+
+  async function player({denyE02Writes=false}={}){
+    const context=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce',hasTouch:true,isMobile:true});
+    await context.addInitScript(({origin,e01Fixture,denyE02Writes,saveKey})=>{
+      if(location.origin===origin){
+        try{if(localStorage.getItem('wondervale-progress-v1')===null)
+          localStorage.setItem('wondervale-progress-v1',JSON.stringify(e01Fixture));}catch{}
+      }
+      if(denyE02Writes&&location.pathname==='/e02/'){
+        const originalSet=Storage.prototype.setItem;
+        window.__e02QuotaProbe={enabled:false,denied:[]};
+        Storage.prototype.setItem=function(key,value){
+          if(this===localStorage&&key===saveKey&&window.__e02QuotaProbe?.enabled){
+            window.__e02QuotaProbe.denied.push({key,errorName:'QuotaExceededError'});
+            throw new DOMException('Simulated test-only quota refusal','QuotaExceededError');
+          }
+          return originalSet.call(this,key,value);
+        };
+      }
+    },{origin:new URL(alphaBase).origin,e01Fixture,denyE02Writes,saveKey});
+    const page=await context.newPage();
+    page.on('pageerror',error=>errors.push(error.message));
+    await page.goto(entry,{waitUntil:'networkidle'});
+    return {context,page};
+  }
+  const e02=page=>page.frameLocator('iframe[data-frame-key="e02"]');
+  async function openE02(page){
+    await page.locator('#scene-steps [data-slot="2"]').tap();
+    const frame=e02(page);
+    await frame.getByRole('heading',{name:'Find the way that is safe today'}).waitFor();
+    return frame;
+  }
+  async function progress(page){
+    return page.evaluate(key=>{
+      const saved=JSON.parse(localStorage.getItem(key));
+      return {ledger:saved.ledger,checkpoint:saved.checkpoint,contentVersion:saved.contentVersion};
+    },e01Key);
+  }
+  async function reachLastOpeningLine(frame){
+    await frame.getByRole('button',{name:'Begin Riverside adventure'}).tap();
+    await frame.locator('[data-line]').waitFor();
+    for(let index=0;index<12;index++)
+      await frame.getByRole('button',{name:'Continue',exact:true}).tap();
+    assert.equal(await frame.locator('[data-line]').getAttribute('data-line'),'S01E02-UI-002');
+    const prior=await frame.locator('body').evaluate((_,key)=>localStorage.getItem(key),saveKey);
+    assert.ok(prior,'the intro has a prior successful E02 checkpoint before the denied write');
+    const saved=JSON.parse(prior);
+    assert.equal(saved.phase,'intro');
+    assert.deepEqual(saved.queue,['S01E02-UI-002']);
+    assert.equal(saved.after,'explore');
+    return prior;
+  }
+  async function assertNoE03(page,frame){
+    assert.equal(await frame.getByRole('link',{name:'Continue to Market Lane'}).count(),0,
+      'the incomplete E02 checkpoint cannot unlock E03');
+    assert.equal(await page.evaluate(key=>localStorage.getItem(key),e03Key),null,
+      'the incomplete E02 checkpoint creates no E03 save');
+  }
+
+  // Isolated normal control: the same real player action saves and reloads.
+  const normal=await player();
+  try{
+    const normalFrame=await openE02(normal.page);
+    const normalE01=await progress(normal.page);
+    await reachLastOpeningLine(normalFrame);
+    await normalFrame.getByRole('button',{name:'Continue',exact:true}).tap();
+    const savedExplore=JSON.parse(await normalFrame.locator('body').evaluate((_,key)=>localStorage.getItem(key),saveKey));
+    assert.equal(savedExplore.phase,'explore');
+    assert.deepEqual(savedExplore.queue,[]);
+    await normal.page.reload({waitUntil:'networkidle'});
+    const restoredNormal=await openE02(normal.page);
+    await restoredNormal.getByRole('button',{name:'Look at old stones'}).waitFor();
+    assert.equal(JSON.parse(await restoredNormal.locator('body').evaluate((_,key)=>localStorage.getItem(key),saveKey)).phase,'explore');
+    assert.deepEqual(await progress(normal.page),normalE01,'the E01 checkpoint remains unchanged after normal E02 saving');
+    await assertNoE03(normal.page,restoredNormal);
+  }finally{await normal.context.close();}
+
+  // Refusal path: deny just the E02 phase-transition write, then reload.
+  const denied=await player({denyE02Writes:true});
+  try{
+    const deniedFrame=await openE02(denied.page);
+    const deniedE01=await progress(denied.page);
+    const prior=await reachLastOpeningLine(deniedFrame);
+    await deniedFrame.locator('body').evaluate(()=>{window.__e02QuotaProbe.enabled=true;});
+    await deniedFrame.getByRole('button',{name:'Continue',exact:true}).tap();
+    await deniedFrame.getByText(warning,{exact:true}).waitFor();
+    assert.equal(await deniedFrame.locator('.child.phase-explore').count(),1,
+      'the real player remains able to continue in memory after storage refuses the checkpoint');
+    await deniedFrame.getByRole('button',{name:'Look at old stones'}).waitFor();
+    assert.deepEqual(await deniedFrame.locator('body').evaluate(()=>window.__e02QuotaProbe.denied),
+      [{key:saveKey,errorName:'QuotaExceededError'}],
+      'the test must prove that the E02 save write itself was denied');
+    assert.equal(await deniedFrame.locator('body').evaluate((_,key)=>localStorage.getItem(key),saveKey),prior,
+      'the denied write cannot replace the last persisted E02 checkpoint');
+    await assertNoE03(denied.page,deniedFrame);
+
+    await deniedFrame.getByRole('button',{name:'Look at old stones'}).tap();
+    await deniedFrame.locator('#world[data-view="r1"]').waitFor();
+    assert.equal(await deniedFrame.getByText(warning,{exact:true}).count(),1,
+      'the warning remains visible while the child continues with unsaved progress');
+    assert.ok(await deniedFrame.locator('body').evaluate(()=>window.__e02QuotaProbe.denied.length)>=2,
+      'a later player action also meets the test-only E02 write refusal');
+    assert.equal(await deniedFrame.locator('body').evaluate((_,key)=>localStorage.getItem(key),saveKey),prior,
+      'unsaved evidence exploration leaves the previous E02 checkpoint intact');
+
+    await denied.page.reload({waitUntil:'networkidle'});
+    const restoredDenied=await openE02(denied.page);
+    assert.equal(await restoredDenied.locator('[data-line]').getAttribute('data-line'),'S01E02-UI-002',
+      'reload restores the prior intro checkpoint instead of the unsaved explore/observation');
+    assert.equal(await restoredDenied.getByText(warning,{exact:true}).count(),0,
+      'the browser-session warning is transient after reload');
+    assert.equal(await restoredDenied.locator('body').evaluate((_,key)=>localStorage.getItem(key),saveKey),prior);
+    assert.deepEqual(await progress(denied.page),deniedE01,'the independent E01 ledger and checkpoint survive the refusal and reload');
+    await assertNoE03(denied.page,restoredDenied);
+  }finally{await denied.context.close();}
+
+  assert.deepEqual(errors,[],'E02 storage refusal and reload produce no uncaught page errors');
+  console.log(`E02 Alpha quota recovery PASS at 390x844: warning shown, prior intro checkpoint and E01 preserved, unsaved exploration lost on reload, E03 remains locked`);
+}
+
 try{
+  await verifyE02QuotaRecovery(browser);
   const context=await browser.newContext({viewport:{width,height},reducedMotion:'reduce',hasTouch:true});
   try{
     if(playerPackageMode){
