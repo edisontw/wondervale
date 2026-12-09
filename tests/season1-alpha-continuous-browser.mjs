@@ -316,8 +316,44 @@ try{
 
     // The same replay-earned E08 light/view investigation flows into the closed-hill survey.
     const e08=frame('e08');
-    for(const key of ['start','inspect-brackets','inspect-boundary','inspect-a','lamp-a','walk-landing',
-      'inspect-b','lamp-b','walk-base','observe','walk-landing','walk-side','observe','compare',
+    const e08FrameAtReentry=page.locator('iframe[data-frame-key="e08"]');
+    await page.setViewportSize({width:320,height:568});
+    for(const key of ['start','inspect-brackets','inspect-boundary','inspect-a'])await keyboardHit(e08,key);
+    await e08.locator('[data-key="lamp-a"]').tap();
+    const recovery=e08.locator('#one-lamp-recovery');
+    assert.equal(await recovery.isVisible(),true,'compact one-lamp feedback and next step move together');
+    assert.match(await e08.locator('#lamp-state').innerText(),/Lower A: ON · Lower B: OFF · Not enough light/);
+    assert.match(await e08.locator('#live-view-note').innerText(),/Turn on both lower MODEL lamps to see A\/B\/C/);
+    assert.equal(await e08.locator('[data-key="walk-landing"]').isDisabled(),false);
+    assert.equal(await e08.locator('[data-key="walk-landing"]').evaluate(el=>el.parentElement.id),'one-lamp-recovery');
+    const recoveryLayout=await recovery.evaluate(root=>Object.fromEntries(['#lamp-state','#live-view-note','[data-key="walk-landing"]'].map(selector=>{
+      const r=root.querySelector(selector).getBoundingClientRect();
+      return [selector,{top:r.top,bottom:r.bottom,viewportHeight:innerHeight}];
+    })));
+    assert.ok(Object.values(recoveryLayout).every(box=>box.top>=-1&&box.bottom<=box.viewportHeight+1),
+      `the reason and enabled next step fit together in the compact E08 frame: ${JSON.stringify(recoveryLayout)}`);
+    const e08LoadCount=await e08FrameAtReentry.getAttribute('data-load-count');
+    const savedBeforeReentry=await page.evaluate(()=>({
+      local:Object.fromEntries(Array.from({length:localStorage.length},(_,i)=>localStorage.key(i)).sort().map(k=>[k,localStorage.getItem(k)])),
+      session:Object.fromEntries(Array.from({length:sessionStorage.length},(_,i)=>sessionStorage.key(i)).sort().map(k=>[k,sessionStorage.getItem(k)]))
+    }));
+    await open(8,'e07');
+    await open(9,'e08');
+    assert.equal(await e08FrameAtReentry.getAttribute('data-load-count'),e08LoadCount,'returning to E08 keeps its live partial PAPER state');
+    assert.equal(await recovery.isVisible(),true,'the compact recovery panel remains available after re-entry');
+    assert.match(await e08.locator('#lamp-state').innerText(),/Lower A: ON · Lower B: OFF · Not enough light/);
+    assert.match(await e08.locator('#live-view-note').innerText(),/Turn on both lower MODEL lamps to see A\/B\/C/);
+    assert.deepEqual(await page.evaluate(()=>({
+      local:Object.fromEntries(Array.from({length:localStorage.length},(_,i)=>localStorage.key(i)).sort().map(k=>[k,localStorage.getItem(k)])),
+      session:Object.fromEntries(Array.from({length:sessionStorage.length},(_,i)=>sessionStorage.key(i)).sort().map(k=>[k,sessionStorage.getItem(k)]))
+    })),savedBeforeReentry,'leaving and reopening E08 does not change earned storage');
+    assert.equal(await e08.locator('#e09-transfer').isVisible(),false,'one lamp does not offer the E09 handoff');
+    await keyboardHit(e08,'walk-landing');
+    assert.equal(await recovery.isVisible(),false,'the recovery panel closes when the child reaches Lower Landing');
+    assert.match(await e08.locator('#milo').innerText(),/lower landing/);
+    assert.match(await e08.locator('#lamp-state').innerText(),/Lower A: ON.*Lower B: OFF.*Not enough light/);
+    await page.setViewportSize(originalViewport);
+    for(const key of ['inspect-b','lamp-b','walk-base','observe','walk-landing','walk-side','observe','compare',
       'inspect-plate','finish'])await keyboardHit(e08,key);
     await e08.locator('#e09-transfer').focus();
     await page.keyboard.press('Enter');

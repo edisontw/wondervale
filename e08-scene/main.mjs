@@ -76,10 +76,15 @@ for(const [host,items] of Object.entries(groups))for(const [key,label,action] of
   if(restarted)replaceRestartEntry();
   render();
   if(continueKeyboardWalk)focusNextWalkAnchor(fromAnchor);
+  if(key==='lamp-a'&&event.detail>0&&!$('one-lamp-recovery').hidden)
+   $('one-lamp-recovery').scrollIntoView({block:'start',behavior:'instant'});
   if(restarted&&window.parent!==window)
    window.parent.postMessage({type:'wondervale-alpha-e08-restart'},location.origin);
  });$(host).append(b);
 }
+const walkLanding=document.querySelector('[data-key="walk-landing"]');
+const walkLandingHome=document.createComment('walk-landing home position');
+walkLanding.before(walkLandingHome);
 // The visible viewpoint targets share the existing strict story action; no teleport or parallel state.
 for(const button of document.querySelectorAll('button[data-anchor]')){
  button.addEventListener('click',event=>{
@@ -354,6 +359,19 @@ function render(){
   el.disabled=!reachable;
   if(here)el.setAttribute('aria-current','location');else el.removeAttribute('aria-current');
   el.querySelector('small').textContent=here?'Milo is here':reachable?'Walk here':'Not the next step';
+ }
+ const compactOneLamp=matchMedia('(max-width:700px) and (max-height:568px)').matches&&
+  s.milo==='base'&&s.lights['lower-a']&&!s.lights['lower-b']&&
+  can(state,a('walk','anchor','lower-landing'));
+ const recovery=$('one-lamp-recovery');
+ if(compactOneLamp){
+  recovery.hidden=false;
+  recovery.append($('lamp-state'),$('live-view-note'),walkLanding);
+ }else{
+  $('lamp-state-home').append($('lamp-state'));
+  $('viewfinder-note-home').append($('live-view-note'));
+  walkLandingHome.after(walkLanding);
+  recovery.hidden=true;
  }
 }
 render();
