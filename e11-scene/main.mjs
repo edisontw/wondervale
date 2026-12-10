@@ -229,6 +229,7 @@ function comparison(){
   'SYNTHETIC earlier-discovery label: '+titles[state.citation]+'. No verified source or canonical E10 handoff.':
   'No earlier model clue selected.';
  $('citation-rationale-prompt').hidden=!state.citation;
+ $('jump-to-loop-check').hidden=!state.citation;
 }
 function loopHints(){
  if(state.history.at(-1)?.type!=='check-loop'||state.loopChecked)return [];
@@ -994,6 +995,8 @@ $('access').addEventListener('click',()=>act({type:'place',tokenId:'access',cell
 $('lift-quiet').addEventListener('click',()=>act({type:'lift',tokenId:'quiet'}));
 $('lift-activity').addEventListener('click',()=>act({type:'lift',tokenId:'activity'}));
 $('check-loop').addEventListener('click',()=>act({type:'check-loop'}));
+$('jump-to-loop-check').addEventListener('click',()=>
+ $('map').querySelector('button:not(:disabled)')?.focus());
 $('loop-first').addEventListener('click',()=>{mapView='first';drawPaperLoop();});
 $('loop-now').addEventListener('click',()=>{mapView='now';drawPaperLoop();});
 $('begin').addEventListener('click',()=>{begun=true;render();});

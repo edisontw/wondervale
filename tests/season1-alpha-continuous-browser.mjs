@@ -575,15 +575,18 @@ try{
     await e11.getByRole('button',{name:'Compare FIRST and NOW',exact:true}).click();
     assert.match(await e11.locator('#comparison').innerText(),/trial-1 → NOW trial-2/);
     const rationalePrompt=e11.locator('#citation-rationale-prompt');
+    const jumpToLoop=e11.getByRole('button',{name:/Jump to the closing check.*跳到收尾檢查/});
     assert.equal(await rationalePrompt.isVisible(),false,
       'the E11 child cue stays hidden until the real player chooses an earlier clue');
+    assert.equal(await jumpToLoop.isVisible(),false,
+      'the optional jump stays hidden until an earlier clue is selected');
     const reviewFinale=e11.getByRole('button',{name:'Review NONCANONICAL finale',exact:true});
     assert.equal(await reviewFinale.isDisabled(),true,
       'the E11 finale still waits for its separate current-loop check');
     const alphaStorageBeforeE11Cue=await page.evaluate(()=>
       Object.keys(localStorage).sort().map(key=>[key,localStorage.getItem(key)]));
-    await page.setViewportSize({width:320,height:568});
     const e11FrameElement=page.locator('iframe[data-frame-key="e11"]');
+    await page.setViewportSize({width:320,height:568});
     const compactLayout=await page.evaluate(()=>{
       const frame=document.querySelector('iframe[data-frame-key="e11"]');
       return {parentWidth:innerWidth,parentHeight:innerHeight,parentScrollWidth:document.documentElement.scrollWidth,
@@ -601,11 +604,12 @@ try{
       assert.equal(await target.evaluate(el=>el===document.activeElement&&el.matches(':focus-visible')),true,
         `keyboard reaches ${label} with visible focus in ${presses} ${direction} presses`);
       const bounds=await target.boundingBox(),frameBounds=await e11FrameElement.boundingBox();
+      const viewport=await page.evaluate(()=>({width:innerWidth,height:innerHeight}));
       assert.ok(bounds&&frameBounds&&bounds.x>=frameBounds.x&&bounds.y>=frameBounds.y&&
         bounds.x+bounds.width<=frameBounds.x+frameBounds.width&&
         bounds.y+bounds.height<=frameBounds.y+frameBounds.height&&
-        bounds.x>=0&&bounds.y>=0&&bounds.x+bounds.width<=320&&bounds.y+bounds.height<=568,
-        `${label} focus remains visible in the 320x568 player view: ${JSON.stringify({bounds,frameBounds})}`);
+        bounds.x>=0&&bounds.y>=0&&bounds.x+bounds.width<=viewport.width&&bounds.y+bounds.height<=viewport.height,
+        `${label} focus remains visible in the ${viewport.width}x${viewport.height} player view: ${JSON.stringify({bounds,frameBounds,viewport})}`);
       return presses;
     };
     const frameKeyboardFocus=async()=>e11FrameElement.evaluate(frame=>{
@@ -615,11 +619,14 @@ try{
         topRect:{left:fr.left+r.left,top:fr.top+r.top,right:fr.left+r.right,bottom:fr.top+r.bottom},
         frameRect:{left:fr.left,top:fr.top,right:fr.right,bottom:fr.bottom}};
     });
-    const assertVisibleFrameFocus=(focus,label)=>assert.ok(focus.focusVisible&&
-      focus.topRect.left>=focus.frameRect.left&&focus.topRect.top>=focus.frameRect.top&&
-      focus.topRect.right<=focus.frameRect.right&&focus.topRect.bottom<=focus.frameRect.bottom&&
-      focus.topRect.left>=0&&focus.topRect.top>=0&&focus.topRect.right<=320&&focus.topRect.bottom<=568,
-      `${label} keeps visible keyboard focus in the iframe: ${JSON.stringify(focus)}`);
+    const assertVisibleFrameFocus=async(focus,label)=>{
+      const viewport=await page.evaluate(()=>({width:innerWidth,height:innerHeight}));
+      assert.ok(focus.focusVisible&&
+        focus.topRect.left>=focus.frameRect.left&&focus.topRect.top>=focus.frameRect.top&&
+        focus.topRect.right<=focus.frameRect.right&&focus.topRect.bottom<=focus.frameRect.bottom&&
+        focus.topRect.left>=0&&focus.topRect.top>=0&&focus.topRect.right<=viewport.width&&focus.topRect.bottom<=viewport.height,
+        `${label} keeps visible keyboard focus in the ${viewport.width}x${viewport.height} iframe view: ${JSON.stringify(focus)}`);
+    };
     await e11.locator('#citation-controls').evaluate(host=>{
       const doc=host.ownerDocument,win=doc.defaultView;win.__e11CueKeyboardEvents=[];
       doc.addEventListener('click',event=>{
@@ -638,7 +645,7 @@ try{
       'How did your clue help us change the plan? You can say, “We changed it because…”');
     const firstClueFocus=await frameKeyboardFocus();
     assert.equal(firstClueFocus.label,'Recall E10 needs');
-    assertVisibleFrameFocus(firstClueFocus,'after the rationale cue appears');
+    await assertVisibleFrameFocus(firstClueFocus,'after the rationale cue appears');
     const cueLayout=await rationalePrompt.evaluate(el=>{
       const r=el.getBoundingClientRect(),style=getComputedStyle(el);
       return {left:r.left,top:r.top,right:r.right,bottom:r.bottom,width:r.width,height:r.height,
@@ -664,7 +671,8 @@ try{
     assert.match(await e11.locator('#citation').innerText(),/E10 needs/,
       'the child can change the selected clue using only the keyboard');
     assert.equal(await rationalePrompt.isVisible(),true);
-    assertVisibleFrameFocus(await frameKeyboardFocus(),'after changing the selected clue');
+    const compactChangedClueFocus=await frameKeyboardFocus();
+    await assertVisibleFrameFocus(compactChangedClueFocus,'after changing the selected clue');
     const changedCueLayout=await rationalePrompt.evaluate(el=>{
       const r=el.getBoundingClientRect();return {left:r.left,top:r.top,right:r.right,bottom:r.bottom,
         viewportWidth:innerWidth,viewportHeight:innerHeight,
@@ -674,13 +682,75 @@ try{
     await page.screenshot({path:'/tmp/wondervale-e11-clue-changed-keyboard-320x568.png'});
     assert.equal(await reviewFinale.isDisabled(),true,
       'choosing the clue does not bypass the existing loop requirement');
+    assert.equal(await jumpToLoop.isVisible(),true,'the optional bilingual navigation appears after clue selection');
+    assert.equal(await jumpToLoop.locator('[lang="en"]').getAttribute('lang'),'en');
+    assert.equal(await jumpToLoop.locator('[lang="zh-Hant"]').getAttribute('lang'),'zh-Hant');
+    assert.equal(await jumpToLoop.evaluate(el=>el===document.activeElement),false,
+      'showing the optional jump does not steal focus from clue re-selection');
+    const compactJumpTabs=await focusE11ByKeyboard(jumpToLoop,'optional closing-check jump');
+    assert.ok(compactJumpTabs<=4,`the jump takes at most four Tabs after clue re-selection, got ${compactJumpTabs}`);
+    await page.keyboard.press('Enter');
+    const firstLoopAction=e11.getByRole('button',{name:'Add link: square ↔ market',exact:true});
+    assert.equal(await firstLoopAction.evaluate(el=>el===document.activeElement&&el.matches(':focus-visible')),true,
+      'activating the optional jump focuses the first real loop link with visible focus');
+    await assertVisibleFrameFocus(await frameKeyboardFocus(),'on the first loop link after the jump');
+    assert.match(await e11.locator('#loop-status').innerText(),/Chosen links: none\. Connected current cycle: not established/);
+    assert.equal(await reviewFinale.isDisabled(),true,'the optional jump leaves the existing Review gate closed');
+    assert.match(await e11.locator('#chronicle').innerText(),/canonical events: 0; unlocks: 0/);
+    assert.deepEqual(await page.evaluate(()=>Object.keys(localStorage).sort().map(key=>[key,localStorage.getItem(key)])),
+      alphaStorageBeforeE11Cue,'the narrow-view jump writes no browser progress');
+    const compactClueEvents=await e11.locator('#citation-controls').evaluate(host=>host.ownerDocument.defaultView.__e11CueKeyboardEvents);
+
+    // Reflow the same earned, completed E11 setup at a wide viewport. The
+    // existing comparison and both tested users remain in memory.
+    await page.setViewportSize({width:1366,height:900});
+    const wideLayout=await page.evaluate(()=>{
+      const frame=document.querySelector('iframe[data-frame-key="e11"]');
+      return {parentWidth:innerWidth,parentHeight:innerHeight,parentScrollWidth:document.documentElement.scrollWidth,
+        childWidth:frame.contentWindow.innerWidth,childHeight:frame.contentWindow.innerHeight,
+        childScrollWidth:frame.contentDocument.documentElement.scrollWidth};
+    });
+    assert.equal(wideLayout.parentWidth,1366);assert.equal(wideLayout.parentHeight,900);
+    assert.ok(wideLayout.parentScrollWidth<=wideLayout.parentWidth+1&&wideLayout.childScrollWidth<=wideLayout.childWidth+1,
+      JSON.stringify(wideLayout));
+    assert.equal(await jumpToLoop.isVisible(),true,'the selected clue keeps the optional jump visible in the wide view');
+    await e11.locator('#citation-controls').evaluate(host=>{
+      host.ownerDocument.defaultView.__e11CueKeyboardEvents=[];
+    });
+    await firstClue.click();
+    assert.match(await e11.locator('#citation').innerText(),/E09 closed hill/);
+    assert.equal(await jumpToLoop.isVisible(),true,'reselecting a clue keeps the optional jump visible in the wide view');
+    assert.equal(await jumpToLoop.evaluate(el=>el===document.activeElement),false,
+      'wide-view clue selection does not steal focus to the jump');
+    const wideJumpTabs=await focusE11ByKeyboard(jumpToLoop,'optional closing-check jump after wide-view pointer selection');
+    assert.ok(wideJumpTabs<=4,`the wide-view jump takes at most four Tabs after clue selection, got ${wideJumpTabs}`);
+    const wideCueLayout=await rationalePrompt.evaluate(el=>{
+      const r=el.getBoundingClientRect();return {left:r.left,top:r.top,right:r.right,bottom:r.bottom,
+        viewportWidth:innerWidth,viewportHeight:innerHeight,documentWidth:document.documentElement.scrollWidth,
+        fullyVisible:r.left>=0&&r.top>=0&&r.right<=innerWidth&&r.bottom<=innerHeight};
+    });
+    assert.equal(wideCueLayout.fullyVisible,true,JSON.stringify(wideCueLayout));
+    assert.ok(wideCueLayout.documentWidth<=wideCueLayout.viewportWidth+1,JSON.stringify(wideCueLayout));
+    const wideJumpFocus=await frameKeyboardFocus();
+    assert.equal(wideJumpFocus.label.includes('Recall '),false,
+      'wide-view keyboard navigation ends on the explicit jump rather than a clue or hidden target');
+    await page.keyboard.press('Enter');
+    assert.equal(await firstLoopAction.evaluate(el=>el===document.activeElement&&el.matches(':focus-visible')),true,
+      'the wide-view jump focuses the first real loop link with visible focus');
+    await assertVisibleFrameFocus(await frameKeyboardFocus(),'on the first loop link after the wide-view jump');
+    assert.match(await e11.locator('#loop-status').innerText(),/Chosen links: none\. Connected current cycle: not established/);
+    assert.equal(await reviewFinale.isDisabled(),true,'the wide-view optional jump does not satisfy the loop or Review gate');
+    assert.match(await e11.locator('#chronicle').innerText(),/canonical events: 0; unlocks: 0/);
+    assert.deepEqual(await page.evaluate(()=>Object.keys(localStorage).sort().map(key=>[key,localStorage.getItem(key)])),
+      alphaStorageBeforeE11Cue,'the wide-view jump writes no browser progress');
+    const wideClueEvents=await e11.locator('#citation-controls').evaluate(host=>host.ownerDocument.defaultView.__e11CueKeyboardEvents);
     const keyboardActivations=[];
     for(const link of ['Add link: square ↔ market','Add link: market ↔ unnamed place',
       'Add link: unnamed place ↔ square']){
       const action=e11.getByRole('button',{name:link,exact:true});
       keyboardActivations.push({label:link,tabs:await focusE11ByKeyboard(action,link)});
       await page.keyboard.press('Enter');
-      const focus=await frameKeyboardFocus();assertVisibleFrameFocus(focus,'after '+link);
+      const focus=await frameKeyboardFocus();await assertVisibleFrameFocus(focus,'after '+link);
     }
     const checkLoop=e11.getByRole('button',{name:'Check the current loop',exact:true});
     keyboardActivations.push({label:'Check the current loop',tabs:await focusE11ByKeyboard(checkLoop,'current-loop check')});
@@ -691,23 +761,25 @@ try{
     await page.keyboard.press('Enter');
     const alphaPanel=page.locator('[aria-label="Read-only Season 1 Alpha Chronicle"]');
     await alphaPanel.waitFor({state:'visible'});
-    const compactChronicleHeading=alphaPanel.locator('#alpha-chronicle-heading');
-    assert.equal(await compactChronicleHeading.evaluate(el=>el===document.activeElement&&el.hasAttribute('data-alpha-keyboard-focus')),true,
-      'keyboard Review transfers visible focus to the separate parent Chronicle at 320x568');
-    const compactHeadingBox=await compactChronicleHeading.boundingBox();
-    assert.ok(compactHeadingBox&&compactHeadingBox.x>=0&&compactHeadingBox.y>=0&&
-      compactHeadingBox.x+compactHeadingBox.width<=320&&compactHeadingBox.y+compactHeadingBox.height<=568,
-      `the focused parent Chronicle heading fits the narrow viewport: ${JSON.stringify(compactHeadingBox)}`);
-    const clueEvents=await e11.locator('#citation-controls').evaluate(host=>host.ownerDocument.defaultView.__e11CueKeyboardEvents);
-    assert.deepEqual(clueEvents.map(({label,trusted,detail})=>({label,trusted,detail})),[
+    const wideChronicleHeading=alphaPanel.locator('#alpha-chronicle-heading');
+    assert.equal(await wideChronicleHeading.evaluate(el=>el===document.activeElement&&el.hasAttribute('data-alpha-keyboard-focus')),true,
+      'keyboard Review transfers visible focus to the separate parent Chronicle in the wide view');
+    const wideChronicleHeadingBox=await wideChronicleHeading.boundingBox();
+    assert.ok(wideChronicleHeadingBox&&wideChronicleHeadingBox.x>=0&&wideChronicleHeadingBox.y>=0&&
+      wideChronicleHeadingBox.x+wideChronicleHeadingBox.width<=1366&&wideChronicleHeadingBox.y+wideChronicleHeadingBox.height<=900,
+      `the focused parent Chronicle heading fits the wide viewport: ${JSON.stringify(wideChronicleHeadingBox)}`);
+    assert.deepEqual(compactClueEvents.map(({label,trusted,detail})=>({label,trusted,detail})),[
       {label:'Recall E09 closed hill',trusted:true,detail:0},
       {label:'Recall E10 needs',trusted:true,detail:0}
-    ],'both clue choices were activated by trusted Enter keypresses');
+    ],'both compact-view clue choices were activated by trusted Enter keypresses');
+    assert.deepEqual(wideClueEvents.map(({label,trusted,detail})=>({label,trusted,detail})),[
+      {label:'Recall E09 closed hill',trusted:true,detail:1}
+    ],'the wide-view clue selection used a trusted pointer action before the keyboard jump');
     assert.deepEqual(await page.evaluate(()=>Object.keys(localStorage).sort().map(key=>[key,localStorage.getItem(key)])),
       alphaStorageBeforeE11Cue,'E11 keyboard clue and review actions do not alter browser progress storage');
-    const compactWidthAfterReview=await page.evaluate(()=>({viewport:innerWidth,document:document.documentElement.scrollWidth}));
-    assert.ok(compactWidthAfterReview.document<=compactWidthAfterReview.viewport+1,JSON.stringify(compactWidthAfterReview));
-    console.log(`E11 cue keyboard reflow PASS at 320x568 CSS px (not browser zoom): cue ${Math.round(cueLayout.width)}×${Math.round(cueLayout.height)} CSS px; clue Tab counts ${firstClueTabs}/${returnClueTabs}/${alternateClueTabs}; loop/review Tab counts ${keyboardActivations.map(item=>item.tabs).join('/')}`);
+    const wideWidthAfterReview=await page.evaluate(()=>({viewport:innerWidth,document:document.documentElement.scrollWidth}));
+    assert.ok(wideWidthAfterReview.document<=wideWidthAfterReview.viewport+1,JSON.stringify(wideWidthAfterReview));
+    console.log(`E11 clue jump keyboard PASS: 320x568 CSS px clue/jump Tabs ${firstClueTabs}/${returnClueTabs}/${alternateClueTabs}/${compactJumpTabs}; 1366x900 CSS px pointer→jump Tabs ${wideJumpTabs}; loop/review Tab counts ${keyboardActivations.map(item=>item.tabs).join('/')}`);
     await page.setViewportSize({width,height});
     assert.match(await e11.locator('#hook').innerText(),
       /What real evidence and permissions are still missing\?/,
