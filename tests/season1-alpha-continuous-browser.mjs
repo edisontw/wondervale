@@ -574,13 +574,25 @@ try{
     await e11.getByRole('button',{name:'Save tested trial',exact:true}).click();
     await e11.getByRole('button',{name:'Compare FIRST and NOW',exact:true}).click();
     assert.match(await e11.locator('#comparison').innerText(),/trial-1 → NOW trial-2/);
+    const rationalePrompt=e11.locator('#citation-rationale-prompt');
+    assert.equal(await rationalePrompt.isVisible(),false,
+      'the E11 child cue stays hidden until the real player chooses an earlier clue');
+    const reviewFinale=e11.getByRole('button',{name:'Review NONCANONICAL finale',exact:true});
+    assert.equal(await reviewFinale.isDisabled(),true,
+      'the E11 finale still waits for its separate current-loop check');
     await e11.getByRole('button',{name:'Recall E09 closed hill',exact:true}).click();
+    assert.equal(await rationalePrompt.isVisible(),true,
+      'the child-selected earlier clue reveals the optional rationale cue');
+    assert.equal(await rationalePrompt.getAttribute('data-line'),'S01E11-UI-001');
+    assert.equal(await rationalePrompt.innerText(),
+      'How did your clue help us change the plan? You can say, “We changed it because…”');
+    assert.equal(await reviewFinale.isDisabled(),true,
+      'choosing the clue does not bypass the existing loop requirement');
     for(const link of ['Add link: square ↔ market','Add link: market ↔ unnamed place',
       'Add link: unnamed place ↔ square'])
       await e11.getByRole('button',{name:link,exact:true}).click();
     await e11.getByRole('button',{name:'Check the current loop',exact:true}).click();
     assert.match(await e11.locator('#loop-status').innerText(),/YES — FICTIONAL ONLY/);
-    const reviewFinale=e11.getByRole('button',{name:'Review NONCANONICAL finale',exact:true});
     let reviewTabs=0;
     while(reviewTabs<120&&!(await reviewFinale.evaluate(el=>el===document.activeElement&&el.matches(':focus-visible')))){
       await page.keyboard.press('Tab');reviewTabs++;
@@ -590,6 +602,9 @@ try{
     await page.keyboard.press('Enter');
     const alphaPanel=page.locator('[aria-label="Read-only Season 1 Alpha Chronicle"]');
     await alphaPanel.waitFor({state:'visible'});
+    assert.match(await e11.locator('#hook').innerText(),
+      /What real evidence and permissions are still missing\?/,
+      'the approved missing-evidence question remains in the E11 finale');
     const chronicleHeading=alphaPanel.locator('#alpha-chronicle-heading');
     assert.equal(await chronicleHeading.evaluate(el=>el===document.activeElement),true,
       'the keyboard review moves focus to the newly shown parent Chronicle heading');

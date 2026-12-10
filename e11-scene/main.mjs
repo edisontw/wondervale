@@ -219,6 +219,7 @@ function comparison(){
  $('citation').textContent=state.citation?
   'SYNTHETIC earlier-discovery label: '+titles[state.citation]+'. No verified source or canonical E10 handoff.':
   'No earlier model clue selected.';
+ $('citation-rationale-prompt').hidden=!state.citation;
 }
 function loopHints(){
  if(state.history.at(-1)?.type!=='check-loop'||state.loopChecked)return [];

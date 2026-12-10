@@ -11,7 +11,7 @@ Milo must **physically try** a layout and test it for two current uses and safe 
 | `e11.place` | Decide how two uses share limited area | Move two need tokens and one access strip to model cells | Occupancy and conflict indicators update; undo/move freely |
 | `e11.walkTrial` | Check whether a proposed line works for a person | Move Milo from model entrance to exit; test quiet and group user scenarios | A blocking cell, noisy overlap or unconnected passage is highlighted with explanation |
 | `e11.revise` | Balance competing needs after feedback | Reposition at least one piece; repeat trial | Before/after snapshots; prior attempt remains inspectable |
-| `e11.compare` | Justify a compromise without erasing needs | Compare two completed trials, select one provisional plan and cite an earlier discovery | Both needs stay attributed; remaining limitation explicitly recorded |
+| `e11.compare` | Justify a compromise without erasing needs | Compare two completed trials, select one provisional plan and cite an earlier discovery | Both needs stay attributed; remaining limitation explicitly recorded; after the clue is selected, optionally show cue `[S01E11-UI-001]` (“How did your clue help us change the plan? You can say, ‘We changed it because…’”) |
 | `e11.traceLoop` | Integrate current places and real boundaries | Add safe, connected contemporary links to a loop on a separate map | Gaps, closed edges and unsupported links rejected; child can erase/retry |
 | `e11.review` | See accumulated change | Flip old/current map and world-change cards | Noncanonical Chronicle **preview** only; final opening withheld until production gates |
 
