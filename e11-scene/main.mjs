@@ -116,19 +116,28 @@ function restoreKeyboardFocus(){
   (request.containerId?$(request.containerId):null);
  const local=[...(container?.querySelectorAll('button')||[])];
  const same=local.find(button=>keyOf(button)===request.key);
- const localNext=local.slice(Math.max(0,request.siblingIndex+1)).find(enabled)||
-  local.find(enabled);
+ const localNext=local.slice(Math.max(0,request.siblingIndex+1)).find(enabled);
+ const localPrevious=local.slice(0,Math.max(0,request.siblingIndex)).reverse().find(enabled);
+ const localFallback=request.containerId==='citation-controls'?
+  localNext||localPrevious||local.find(enabled):
+  localNext||local.find(enabled);
  const global=[...document.querySelectorAll('button')];
  const globalNext=global.slice(Math.max(0,request.globalIndex+1)).find(enabled)||
   global.find(enabled);
- (same&&enabled(same)?same:localNext||globalNext)?.focus();
+ (same&&enabled(same)?same:localFallback||globalNext)?.focus();
 }
 function clearDependentPaperViews(){
  needsRetestHistory=[];
  returnSteps=[];tableRetestHistory=[];crossingRetestHistory=[];clearReflection();markerTrial=freshFutureMarker();
  roleWalkHistory=[];sharedUseHistory=[];atlasRepairHistory=[];atlasStage='now';atlasFocus='garden';
 }
-function act(action){clearDependentPaperViews();state=dispatch(state,action);render();}
+function act(action){
+ const previousCitation=state.citation;
+ clearDependentPaperViews();state=dispatch(state,action);render();
+ // Reveal the optional cue after a child chooses it without scrolling its replacement focus away.
+ if(action.type==='cite-earlier'&&state.citation&&state.citation!==previousCitation)
+  $('citation-rationale-prompt').scrollIntoView({block:'nearest',inline:'nearest'});
+}
 function undoModelAction(){
  if(!state.history.length)return;
  // Reconstruct prior state from valid child actions, not by editing derived flags.

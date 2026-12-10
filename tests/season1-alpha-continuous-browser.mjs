@@ -580,32 +580,141 @@ try{
     const reviewFinale=e11.getByRole('button',{name:'Review NONCANONICAL finale',exact:true});
     assert.equal(await reviewFinale.isDisabled(),true,
       'the E11 finale still waits for its separate current-loop check');
-    await e11.getByRole('button',{name:'Recall E09 closed hill',exact:true}).click();
+    const alphaStorageBeforeE11Cue=await page.evaluate(()=>
+      Object.keys(localStorage).sort().map(key=>[key,localStorage.getItem(key)]));
+    await page.setViewportSize({width:320,height:568});
+    const e11FrameElement=page.locator('iframe[data-frame-key="e11"]');
+    const compactLayout=await page.evaluate(()=>{
+      const frame=document.querySelector('iframe[data-frame-key="e11"]');
+      return {parentWidth:innerWidth,parentHeight:innerHeight,parentScrollWidth:document.documentElement.scrollWidth,
+        childWidth:frame.contentWindow.innerWidth,childScrollWidth:frame.contentDocument.documentElement.scrollWidth};
+    });
+    assert.equal(compactLayout.parentWidth,320);
+    assert.equal(compactLayout.parentHeight,568);
+    assert.ok(compactLayout.parentScrollWidth<=compactLayout.parentWidth+1,JSON.stringify(compactLayout));
+    assert.ok(compactLayout.childScrollWidth<=compactLayout.childWidth+1,JSON.stringify(compactLayout));
+    const focusE11ByKeyboard=async(target,label,direction='Tab',limit=180)=>{
+      let presses=0;
+      while(presses<limit&&!(await target.evaluate(el=>el===document.activeElement&&el.matches(':focus-visible')))){
+        await page.keyboard.press(direction);presses++;
+      }
+      assert.equal(await target.evaluate(el=>el===document.activeElement&&el.matches(':focus-visible')),true,
+        `keyboard reaches ${label} with visible focus in ${presses} ${direction} presses`);
+      const bounds=await target.boundingBox(),frameBounds=await e11FrameElement.boundingBox();
+      assert.ok(bounds&&frameBounds&&bounds.x>=frameBounds.x&&bounds.y>=frameBounds.y&&
+        bounds.x+bounds.width<=frameBounds.x+frameBounds.width&&
+        bounds.y+bounds.height<=frameBounds.y+frameBounds.height&&
+        bounds.x>=0&&bounds.y>=0&&bounds.x+bounds.width<=320&&bounds.y+bounds.height<=568,
+        `${label} focus remains visible in the 320x568 player view: ${JSON.stringify({bounds,frameBounds})}`);
+      return presses;
+    };
+    const frameKeyboardFocus=async()=>e11FrameElement.evaluate(frame=>{
+      const active=frame.contentDocument.activeElement,r=active.getBoundingClientRect(),fr=frame.getBoundingClientRect();
+      return {label:(active.getAttribute('aria-label')||active.innerText||active.textContent||'').replace(/\s+/g,' ').trim(),
+        focusVisible:active.matches(':focus-visible'),
+        topRect:{left:fr.left+r.left,top:fr.top+r.top,right:fr.left+r.right,bottom:fr.top+r.bottom},
+        frameRect:{left:fr.left,top:fr.top,right:fr.right,bottom:fr.bottom}};
+    });
+    const assertVisibleFrameFocus=(focus,label)=>assert.ok(focus.focusVisible&&
+      focus.topRect.left>=focus.frameRect.left&&focus.topRect.top>=focus.frameRect.top&&
+      focus.topRect.right<=focus.frameRect.right&&focus.topRect.bottom<=focus.frameRect.bottom&&
+      focus.topRect.left>=0&&focus.topRect.top>=0&&focus.topRect.right<=320&&focus.topRect.bottom<=568,
+      `${label} keeps visible keyboard focus in the iframe: ${JSON.stringify(focus)}`);
+    await e11.locator('#citation-controls').evaluate(host=>{
+      const doc=host.ownerDocument,win=doc.defaultView;win.__e11CueKeyboardEvents=[];
+      doc.addEventListener('click',event=>{
+        const target=event.target.closest('#citation-controls button');
+        if(target)win.__e11CueKeyboardEvents.push({label:target.innerText.trim(),trusted:event.isTrusted,detail:event.detail});
+      },true);
+    });
+    const firstClue=e11.getByRole('button',{name:'Recall E09 closed hill',exact:true});
+    const alternateClue=e11.getByRole('button',{name:'Recall E10 needs',exact:true});
+    const firstClueTabs=await focusE11ByKeyboard(firstClue,'E09 closed hill clue');
+    await page.keyboard.press('Enter');
     assert.equal(await rationalePrompt.isVisible(),true,
       'the child-selected earlier clue reveals the optional rationale cue');
     assert.equal(await rationalePrompt.getAttribute('data-line'),'S01E11-UI-001');
     assert.equal(await rationalePrompt.innerText(),
       'How did your clue help us change the plan? You can say, “We changed it because…”');
+    const firstClueFocus=await frameKeyboardFocus();
+    assert.equal(firstClueFocus.label,'Recall E10 needs');
+    assertVisibleFrameFocus(firstClueFocus,'after the rationale cue appears');
+    const cueLayout=await rationalePrompt.evaluate(el=>{
+      const r=el.getBoundingClientRect(),style=getComputedStyle(el);
+      return {left:r.left,top:r.top,right:r.right,bottom:r.bottom,width:r.width,height:r.height,
+        fontSize:parseFloat(style.fontSize),clientWidth:el.clientWidth,scrollWidth:el.scrollWidth,
+        viewportWidth:innerWidth,viewportHeight:innerHeight,documentWidth:document.documentElement.scrollWidth,
+        fullyVisible:r.left>=0&&r.top>=0&&r.right<=innerWidth&&r.bottom<=innerHeight};
+    });
+    assert.equal(cueLayout.viewportWidth,compactLayout.childWidth);
+    assert.ok(cueLayout.fontSize>=16&&cueLayout.scrollWidth<=cueLayout.clientWidth+1,JSON.stringify(cueLayout));
+    assert.ok(cueLayout.fullyVisible&&cueLayout.documentWidth<=cueLayout.viewportWidth+1,
+      `the newly shown rationale cue fully fits the 320px iframe viewport: ${JSON.stringify(cueLayout)}`);
+    const cueBox=await rationalePrompt.boundingBox(),cueFrameBox=await e11FrameElement.boundingBox();
+    assert.ok(cueBox&&cueFrameBox&&cueBox.x>=cueFrameBox.x&&cueBox.y>=cueFrameBox.y&&
+      cueBox.x+cueBox.width<=cueFrameBox.x+cueFrameBox.width&&
+      cueBox.y+cueBox.height<=cueFrameBox.y+cueFrameBox.height,
+      `the prompt remains inside its visible E11 frame: ${JSON.stringify({cueBox,cueFrameBox})}`);
+    await page.screenshot({path:'/tmp/wondervale-e11-clue-cue-keyboard-320x568.png'});
+    const returnClueTabs=await focusE11ByKeyboard(
+      e11.getByRole('button',{name:'Recall E07 shared use',exact:true}),
+      'earlier clue after the cue', 'Shift+Tab');
+    const alternateClueTabs=await focusE11ByKeyboard(alternateClue,'alternate E10 clue');
+    await page.keyboard.press('Enter');
+    assert.match(await e11.locator('#citation').innerText(),/E10 needs/,
+      'the child can change the selected clue using only the keyboard');
+    assert.equal(await rationalePrompt.isVisible(),true);
+    assertVisibleFrameFocus(await frameKeyboardFocus(),'after changing the selected clue');
+    const changedCueLayout=await rationalePrompt.evaluate(el=>{
+      const r=el.getBoundingClientRect();return {left:r.left,top:r.top,right:r.right,bottom:r.bottom,
+        viewportWidth:innerWidth,viewportHeight:innerHeight,
+        fullyVisible:r.left>=0&&r.top>=0&&r.right<=innerWidth&&r.bottom<=innerHeight};
+    });
+    assert.equal(changedCueLayout.fullyVisible,true,JSON.stringify(changedCueLayout));
+    await page.screenshot({path:'/tmp/wondervale-e11-clue-changed-keyboard-320x568.png'});
     assert.equal(await reviewFinale.isDisabled(),true,
       'choosing the clue does not bypass the existing loop requirement');
+    const keyboardActivations=[];
     for(const link of ['Add link: square ↔ market','Add link: market ↔ unnamed place',
-      'Add link: unnamed place ↔ square'])
-      await e11.getByRole('button',{name:link,exact:true}).click();
-    await e11.getByRole('button',{name:'Check the current loop',exact:true}).click();
-    assert.match(await e11.locator('#loop-status').innerText(),/YES — FICTIONAL ONLY/);
-    let reviewTabs=0;
-    while(reviewTabs<120&&!(await reviewFinale.evaluate(el=>el===document.activeElement&&el.matches(':focus-visible')))){
-      await page.keyboard.press('Tab');reviewTabs++;
+      'Add link: unnamed place ↔ square']){
+      const action=e11.getByRole('button',{name:link,exact:true});
+      keyboardActivations.push({label:link,tabs:await focusE11ByKeyboard(action,link)});
+      await page.keyboard.press('Enter');
+      const focus=await frameKeyboardFocus();assertVisibleFrameFocus(focus,'after '+link);
     }
-    assert.equal(await reviewFinale.evaluate(el=>el===document.activeElement&&el.matches(':focus-visible')),true,
-      `Tab reaches E11 Review with visible keyboard focus after ${reviewTabs} presses`);
+    const checkLoop=e11.getByRole('button',{name:'Check the current loop',exact:true});
+    keyboardActivations.push({label:'Check the current loop',tabs:await focusE11ByKeyboard(checkLoop,'current-loop check')});
+    await page.keyboard.press('Enter');
+    assert.match(await e11.locator('#loop-status').innerText(),/YES — FICTIONAL ONLY/);
+    keyboardActivations.push({label:'Review NONCANONICAL finale',
+      tabs:await focusE11ByKeyboard(reviewFinale,'separate E11 closing control')});
     await page.keyboard.press('Enter');
     const alphaPanel=page.locator('[aria-label="Read-only Season 1 Alpha Chronicle"]');
     await alphaPanel.waitFor({state:'visible'});
+    const compactChronicleHeading=alphaPanel.locator('#alpha-chronicle-heading');
+    assert.equal(await compactChronicleHeading.evaluate(el=>el===document.activeElement&&el.hasAttribute('data-alpha-keyboard-focus')),true,
+      'keyboard Review transfers visible focus to the separate parent Chronicle at 320x568');
+    const compactHeadingBox=await compactChronicleHeading.boundingBox();
+    assert.ok(compactHeadingBox&&compactHeadingBox.x>=0&&compactHeadingBox.y>=0&&
+      compactHeadingBox.x+compactHeadingBox.width<=320&&compactHeadingBox.y+compactHeadingBox.height<=568,
+      `the focused parent Chronicle heading fits the narrow viewport: ${JSON.stringify(compactHeadingBox)}`);
+    const clueEvents=await e11.locator('#citation-controls').evaluate(host=>host.ownerDocument.defaultView.__e11CueKeyboardEvents);
+    assert.deepEqual(clueEvents.map(({label,trusted,detail})=>({label,trusted,detail})),[
+      {label:'Recall E09 closed hill',trusted:true,detail:0},
+      {label:'Recall E10 needs',trusted:true,detail:0}
+    ],'both clue choices were activated by trusted Enter keypresses');
+    assert.deepEqual(await page.evaluate(()=>Object.keys(localStorage).sort().map(key=>[key,localStorage.getItem(key)])),
+      alphaStorageBeforeE11Cue,'E11 keyboard clue and review actions do not alter browser progress storage');
+    const compactWidthAfterReview=await page.evaluate(()=>({viewport:innerWidth,document:document.documentElement.scrollWidth}));
+    assert.ok(compactWidthAfterReview.document<=compactWidthAfterReview.viewport+1,JSON.stringify(compactWidthAfterReview));
+    console.log(`E11 cue keyboard reflow PASS at 320x568 CSS px (not browser zoom): cue ${Math.round(cueLayout.width)}×${Math.round(cueLayout.height)} CSS px; clue Tab counts ${firstClueTabs}/${returnClueTabs}/${alternateClueTabs}; loop/review Tab counts ${keyboardActivations.map(item=>item.tabs).join('/')}`);
+    await page.setViewportSize({width,height});
     assert.match(await e11.locator('#hook').innerText(),
       /What real evidence and permissions are still missing\?/,
       'the approved missing-evidence question remains in the E11 finale');
     const chronicleHeading=alphaPanel.locator('#alpha-chronicle-heading');
+    // The test restores its original viewport after the 320x568 keyboard case.
+    await chronicleHeading.scrollIntoViewIfNeeded();
     assert.equal(await chronicleHeading.evaluate(el=>el===document.activeElement),true,
       'the keyboard review moves focus to the newly shown parent Chronicle heading');
     const headingFocusStyle=await chronicleHeading.evaluate(el=>({
