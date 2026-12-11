@@ -661,12 +661,14 @@ try{
       return {left:r.left,top:r.top,right:r.right,bottom:r.bottom,width:r.width,height:r.height,
         fontSize:parseFloat(style.fontSize),clientWidth:el.clientWidth,scrollWidth:el.scrollWidth,
         viewportWidth:innerWidth,viewportHeight:innerHeight,documentWidth:document.documentElement.scrollWidth,
+        safeTop:r.top,safeBottom:innerHeight-r.bottom,
         fullyVisible:r.left>=0&&r.top>=0&&r.right<=innerWidth&&r.bottom<=innerHeight};
     });
     assert.equal(cueLayout.viewportWidth,compactLayout.childWidth);
     assert.ok(cueLayout.fontSize>=16&&cueLayout.scrollWidth<=cueLayout.clientWidth+1,JSON.stringify(cueLayout));
-    assert.ok(cueLayout.fullyVisible&&cueLayout.documentWidth<=cueLayout.viewportWidth+1,
-      `the newly shown rationale cue fully fits the 320px iframe viewport: ${JSON.stringify(cueLayout)}`);
+    assert.ok(cueLayout.fullyVisible&&cueLayout.safeTop>=8&&cueLayout.safeBottom>=8&&
+      cueLayout.documentWidth<=cueLayout.viewportWidth+1,
+      `the newly shown rationale cue has an 8px scroll reserve in the 320px iframe viewport: ${JSON.stringify(cueLayout)}`);
     const cueBox=await rationalePrompt.boundingBox(),cueFrameBox=await e11FrameElement.boundingBox();
     assert.ok(cueBox&&cueFrameBox&&cueBox.x>=cueFrameBox.x&&cueBox.y>=cueFrameBox.y&&
       cueBox.x+cueBox.width<=cueFrameBox.x+cueFrameBox.width&&
@@ -677,6 +679,7 @@ try{
       e11.getByRole('button',{name:'Recall E07 shared use',exact:true}),
       'earlier clue after the cue', 'Shift+Tab');
     const alternateClueTabs=await focusE11ByKeyboard(alternateClue,'alternate E10 clue');
+    await rationalePrompt.evaluate(el=>{el.style.fontFamily='monospace';el.style.fontSize='16px';});
     await page.keyboard.press('Enter');
     assert.match(await e11.locator('#citation').innerText(),/E10 needs/,
       'the child can change the selected clue using only the keyboard');
@@ -684,11 +687,18 @@ try{
     const compactChangedClueFocus=await frameKeyboardFocus();
     await assertVisibleFrameFocus(compactChangedClueFocus,'after changing the selected clue');
     const changedCueLayout=await rationalePrompt.evaluate(el=>{
-      const r=el.getBoundingClientRect();return {left:r.left,top:r.top,right:r.right,bottom:r.bottom,
+      const r=el.getBoundingClientRect(),style=getComputedStyle(el);return {left:r.left,top:r.top,right:r.right,bottom:r.bottom,
+        height:r.height,fontSize:parseFloat(style.fontSize),fontFamily:style.fontFamily,
+        safeTop:r.top,safeBottom:innerHeight-r.bottom,clientWidth:el.clientWidth,scrollWidth:el.scrollWidth,
+        documentWidth:document.documentElement.scrollWidth,
         viewportWidth:innerWidth,viewportHeight:innerHeight,
         fullyVisible:r.left>=0&&r.top>=0&&r.right<=innerWidth&&r.bottom<=innerHeight};
     });
-    assert.equal(changedCueLayout.fullyVisible,true,JSON.stringify(changedCueLayout));
+    assert.ok(changedCueLayout.height>=105&&changedCueLayout.fontSize>=16&&changedCueLayout.fontFamily.includes('monospace')&&
+      changedCueLayout.safeTop>=8&&changedCueLayout.safeBottom>=8&&
+      changedCueLayout.scrollWidth<=changedCueLayout.clientWidth+1&&
+      changedCueLayout.documentWidth<=changedCueLayout.viewportWidth+1&&changedCueLayout.fullyVisible,
+      `changing the clue keeps a synthetic wrapped cue fully visible with an 8px reserve: ${JSON.stringify(changedCueLayout)}`);
     await page.screenshot({path:'/tmp/wondervale-e11-clue-changed-keyboard-320x568.png'});
     assert.equal(await reviewFinale.isDisabled(),true,
       'choosing the clue does not bypass the existing loop requirement');
@@ -698,6 +708,13 @@ try{
     assert.equal(await jumpToLoop.evaluate(el=>el===document.activeElement),false,
       'showing the optional jump does not steal focus from clue re-selection');
     const compactJumpTabs=await focusE11ByKeyboard(jumpToLoop,'optional closing-check jump');
+    const jumpLayout=await jumpToLoop.evaluate(el=>{
+      const r=el.getBoundingClientRect();return {top:r.top,bottom:r.bottom,height:r.height,
+        safeTop:r.top,safeBottom:innerHeight-r.bottom,viewportHeight:innerHeight,
+        fullyVisible:r.top>=0&&r.bottom<=innerHeight};
+    });
+    assert.ok(jumpLayout.fullyVisible&&jumpLayout.safeTop>=8&&jumpLayout.safeBottom>=8,
+      `the keyboard shortcut has an 8px visible scroll reserve in the 320px iframe: ${JSON.stringify(jumpLayout)}`);
     assert.ok(compactJumpTabs<=4,`the jump takes at most four Tabs after clue re-selection, got ${compactJumpTabs}`);
     await page.keyboard.press('Enter');
     const firstLoopAction=e11.getByRole('button',{name:'Add link: square ↔ market',exact:true});
