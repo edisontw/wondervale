@@ -70,6 +70,8 @@ for(const [host,items] of Object.entries(groups))for(const [key,label,action] of
    if(previous){state=previous;linkedE09=null;selectedHillQuestion=null;approach={layout:'first',view:'first',pins:[]};shadow=freshShadow();}
    render();return;
   }
+  if(key==='restart'&&window.parent!==window&&
+     !window.confirm('Restart E08? This clears E08 and any later PAPER work (E09–E11). Earlier scenes stay.'))return;
   const restarted=action.scene==='nav'&&action.type==='restart';
   if(restarted){linkedE09=null;selectedHillQuestion=null;approach={layout:'first',view:'first',pins:[]};shadow=freshShadow();}
   state=dispatch(state,action);

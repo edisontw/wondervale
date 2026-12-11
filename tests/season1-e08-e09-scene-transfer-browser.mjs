@@ -114,5 +114,38 @@ try{
   assert.match(await page.locator('#lantern-context').innerText(),/No E08 PAPER viewpoint record linked/);
   assert.equal(await page.locator('#lantern-world-panel').isVisible(),false);
  }finally{await context.close();}
+ const alphaContext=await browser.newContext({viewport:{width:568,height:320}});
+ try{
+  const alpha=await alphaContext.newPage();
+  await alpha.goto(base+'/season-alpha/');
+  await alpha.locator('.scene-step[data-slot="9"]').click();
+  const e08=alpha.frameLocator('iframe[data-frame-key="e08"]');
+  await e08.locator('#stage').waitFor();
+  await e08.locator('[data-key="start"]').click();
+  await e08.locator('[data-key="inspect-brackets"]').click();
+  const before=await e08.locator('#inspected').innerText();
+  assert.match(before,/brackets/i,'the test begins with visible partial E08 work');
+  const expected='Restart E08? This clears E08 and any later PAPER work (E09–E11). Earlier scenes stay.';
+
+  const cancelDialogPromise=alpha.waitForEvent('dialog',{timeout:2000});
+  const cancelClick=e08.locator('[data-key="restart"]').click();
+  const cancelDialog=await cancelDialogPromise;
+  assert.equal(cancelDialog.type(),'confirm');
+  assert.equal(cancelDialog.message(),expected,'the confirmation names the downstream PAPER work that will be cleared');
+  await cancelDialog.dismiss();
+  await cancelClick;
+  assert.equal(await e08.locator('#inspected').innerText(),before,'Cancel keeps the current E08 work');
+
+  const acceptDialogPromise=alpha.waitForEvent('dialog');
+  const acceptClick=e08.locator('[data-key="restart"]').click();
+  const acceptDialog=await acceptDialogPromise;
+  assert.equal(acceptDialog.message(),expected);
+  await acceptDialog.accept();
+  await acceptClick;
+  await alpha.waitForFunction(()=>document.querySelector('iframe[data-frame-key="e08"]')?.contentDocument?.querySelector('#stage')?.textContent.includes('E08 opening'));
+  assert.doesNotMatch(await e08.locator('#inspected').innerText(),/brackets/i,'Continue restarts the existing E08 model');
+  assert.deepEqual(await alpha.evaluate(()=>({local:localStorage.length,session:sessionStorage.length})),
+   {local:0,session:0},'the confirmation does not add persistence');
+ }finally{await alphaContext.close();}
  console.log('E08/E09 PAPER handoff Chromium PASS: 3 viewports, earned two-view clue, CLOSED hill, round trip, scoped resets');
 }finally{await browser.close();}
