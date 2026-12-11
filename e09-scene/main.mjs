@@ -56,6 +56,8 @@ function focusNextSafeAnchor(fromAnchor){
  ordered.find(button=>!button.disabled)?.focus();
 }
 function navigate(type){
+ if(type==='restart'&&window.parent!==window&&
+    !window.confirm('Restart E09? This clears E09 and any later PAPER work (E10–E11). Earlier scenes stay.'))return;
  state=dispatch(state,nav(type));
  if(type==='restart'){
   linkedE10=null;fieldPlan={question:'access',anchor:null,feedback:''};
