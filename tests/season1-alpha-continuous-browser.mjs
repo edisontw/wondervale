@@ -610,6 +610,16 @@ try{
         bounds.y+bounds.height<=frameBounds.y+frameBounds.height&&
         bounds.x>=0&&bounds.y>=0&&bounds.x+bounds.width<=viewport.width&&bounds.y+bounds.height<=viewport.height,
         `${label} focus remains visible in the ${viewport.width}x${viewport.height} player view: ${JSON.stringify({bounds,frameBounds,viewport})}`);
+      const focusInset=await target.evaluate(el=>{
+        const style=getComputedStyle(el);
+        return Math.max(0,parseFloat(style.outlineOffset)||0)+(parseFloat(style.outlineWidth)||0);
+      });
+      const focusRing={x:bounds.x-focusInset,y:bounds.y-focusInset,
+        right:bounds.x+bounds.width+focusInset,bottom:bounds.y+bounds.height+focusInset};
+      assert.ok(focusRing.x>=frameBounds.x&&focusRing.y>=frameBounds.y&&
+        focusRing.right<=frameBounds.x+frameBounds.width&&focusRing.bottom<=frameBounds.y+frameBounds.height&&
+        focusRing.x>=0&&focusRing.y>=0&&focusRing.right<=viewport.width&&focusRing.bottom<=viewport.height,
+        `${label} focus outline remains visible in the ${viewport.width}x${viewport.height} player view: ${JSON.stringify({focusRing,focusInset,frameBounds,viewport})}`);
       return presses;
     };
     const frameKeyboardFocus=async()=>e11FrameElement.evaluate(frame=>{
