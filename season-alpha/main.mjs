@@ -280,8 +280,7 @@ function bindSceneLinks(frame){
       if(frame.dataset.frameKey==='e05'&&destination.scene.frameKey==='e06'){
         recordAlphaStationTransfer(localStorage,frame.contentWindow.location.hash,destination.url.hash);
       }
-      const reuseStationFrame=destination.scene.frameKey==='e05'&&frames.has('e05');
-      show(destination.index,reuseStationFrame?null:entryUrlFor(destination.scene,destination.url.href));
+      show(destination.index,entryUrlFor(destination.scene,destination.url.href));
       if(keyboardE01Handoff)focusE02Begin(frames.get('e02'));
       if(keyboardE08Handoff)focusE09Begin(frames.get('e09'));
       if(keyboardE09Handoff)focusE10FirstAction(frames.get('e10'));
