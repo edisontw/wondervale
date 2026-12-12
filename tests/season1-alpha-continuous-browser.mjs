@@ -313,8 +313,9 @@ try{
     const e06Document=page.frames().find(candidate=>candidate.url().includes('/e06-scene/'));
     assert.ok(e06Document,'the Alpha E06 scene frame is available for touch event auditing');
     await auditTouchTarget(e06Document,'#e05-return','E06 return link');
-    await e06.locator('#e05-return').tap();
-    await e06Document.waitForURL(url=>url.pathname.endsWith('/e05-scene/'));
+    const e05ReturnLink=e06.locator('#e05-return');
+    const e05ReturnNavigation=e06Document.waitForURL(url=>url.pathname.endsWith('/e05-scene/'));
+    await Promise.all([e05ReturnNavigation,e05ReturnLink.tap()]);
     await page.locator('#scene-steps [data-slot="5"]').tap();
     await open(5,'e05');
     assert.equal(await e05.locator('#e06-paper').isVisible(),true,
