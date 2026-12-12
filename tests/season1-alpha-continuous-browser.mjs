@@ -285,12 +285,62 @@ try{
       ['garden','inspect',{value:'older'}],['garden','inspect',{value:'present'}],['garden','overlay'],['garden','ask-why']
     ])await e05act(scene,type,extra||{});
     assert.equal(await e05.locator('#e04-alpha-arrival').isVisible(),false,'the arrival recap does not crowd later stages');
-    await e05.locator('#e06-paper').click();
+    await page.evaluate(()=>window.__e05e06TouchAudit=[]);
+    const auditTouchTarget=async(targetFrame,selector,label)=>targetFrame.evaluate(({selector,label})=>{
+      for(const type of ['pointerdown','click'])document.addEventListener(type,event=>{
+        const target=event.target?.closest?.(selector);
+        if(target)window.parent.__e05e06TouchAudit.push({
+          label,type,target:target.id||target.textContent.trim(),trusted:event.isTrusted,
+          pointerType:event.pointerType||null
+        });
+      },true);
+    },{selector,label});
+    const e05Document=page.frames().find(candidate=>candidate.url().includes('/e05-scene/'));
+    assert.ok(e05Document,'the Alpha E05 scene frame is available for touch event auditing');
+    await auditTouchTarget(e05Document,'#e06-paper','E05→E06 handoff');
+    const e05Handoff=e05.locator('#e06-paper');
+    const e05HandoffHref=await e05Handoff.getAttribute('href');
+    assert.ok(e05HandoffHref,'E05 has earned the replay-checked PAPER handoff');
+    await page.setViewportSize({width:320,height:568});
+    await e05Handoff.tap();
     await open(6,'e06');
+    const e06=frame('e06');
+    assert.equal(await page.locator('#scene-position').innerText(),'Scene 6 of 12',
+      'the real E05 touch opens E06 in the Alpha scene navigator');
+    assert.match(await e06.locator('#e05-context').innerText(),/maker\/date\/original UNKNOWN/);
+    assert.equal(await e06.locator('#e05-return').isVisible(),true,
+      'the E06 PAPER scene exposes its return-to-E05 path');
+    const e06Document=page.frames().find(candidate=>candidate.url().includes('/e06-scene/'));
+    assert.ok(e06Document,'the Alpha E06 scene frame is available for touch event auditing');
+    await auditTouchTarget(e06Document,'#e05-return','E06 return link');
+    await e06.locator('#e05-return').tap();
+    await e06Document.waitForURL(url=>url.pathname.endsWith('/e05-scene/'));
+    await page.locator('#scene-steps [data-slot="5"]').tap();
+    await open(5,'e05');
+    assert.equal(await e05.locator('#e06-paper').isVisible(),true,
+      'returning through the Alpha navigator preserves the earned E05→E06 progress');
+    assert.equal(await e05.locator('#e06-paper').getAttribute('href'),e05HandoffHref,
+      'the replay-checked E05 handoff is unchanged after returning from E06');
+    assert.match(await e05.locator('#guard').innerText(),/Production E05 LOCKED/,
+      'the touch round trip leaves the Production E05 gate locked');
+    assert.match(await e05.locator('#guard').innerText(),/E06 NOT UNLOCKED/,
+      'the touch round trip does not unlock the E06 production gate');
+    await e05.locator('#e06-paper').tap();
+    await open(6,'e06');
+    assert.equal(await page.locator('#scene-position').innerText(),'Scene 6 of 12',
+      'E05 can re-enter E06 through the existing Alpha path after returning');
     assert.match(await frame('e06').locator('#e05-context').innerText(),/maker\/date\/original UNKNOWN/);
+    const touchAudit=await page.evaluate(()=>window.__e05e06TouchAudit);
+    for(const label of ['E05→E06 handoff','E06 return link']){
+      assert.ok(touchAudit.some(event=>event.label===label&&event.type==='pointerdown'&&
+        event.trusted&&event.pointerType==='touch'),
+        `${label} receives trusted Playwright touch pointer input: ${JSON.stringify(touchAudit)}`);
+      assert.ok(touchAudit.some(event=>event.label===label&&event.type==='click'&&event.trusted),
+        `${label} completes a trusted touch click: ${JSON.stringify(touchAudit)}`);
+    }
+    await page.setViewportSize(originalViewport);
 
     // One live E06 page spans Current Garden and Lower Garden, then hands its tested model to E07.
-    const e06=frame('e06');
     for(const key of ['start','bed','slope-walk','slope','tray-walk','run','rain','run','blocked',
       'run','compare','enter','trace','lower-path-walk','lower-path','channel-walk','channel-place',
       'check','pocket-walk','pocket-place','check','think','finish','heavy-care','test-care',
