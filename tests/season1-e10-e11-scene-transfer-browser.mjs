@@ -114,8 +114,15 @@ try{
    await page.waitForFunction(()=>document.querySelector('#e10-use-world')?.hasAttribute('hidden')===false);
    assert.equal(await page.locator('#e10-use-world').getAttribute('hidden'),null,
     'E11 restart retains the earned E10 note even before its model opens');
-   await page.locator('#e10-return').click();
+   const returnedToFinalE10=page.waitForURL(url=>url.pathname.endsWith('/e10-scene/'));
+   await Promise.all([returnedToFinalE10,page.locator('#e10-return').click()]);
+   await page.waitForFunction(()=>document.querySelector('#stage')?.textContent?.includes('finished'));
+   assert.equal(await page.locator('#e11-paper').isVisible(),true,
+    'the reset check has returned to the earned E10 page before restarting it');
    await page.locator('#restart').click();
+   await page.waitForFunction(()=>location.hash===''&&
+    document.querySelector('#e11-paper')?.hidden===true&&
+    document.querySelector('#stage')?.textContent?.includes('opening'));
    assert.equal(await page.locator('#e11-paper').isVisible(),false,'E10 reset withdraws E11 link');
    assert.equal(new URL(page.url()).hash,'','direct E10 reset clears the stale E11 loop packet');
    await page.reload();
