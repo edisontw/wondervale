@@ -204,6 +204,15 @@ try{
       await action.focus();
       await page.keyboard.press('Enter');
     };
+    const confirmRestart=async(root,selector,expected)=>{
+      const dialogPromise=page.waitForEvent('dialog');
+      const clickPromise=root.locator(selector).click();
+      const dialog=await dialogPromise;
+      assert.equal(dialog.type(),'confirm');
+      assert.equal(dialog.message(),expected);
+      await dialog.accept();
+      await clickPromise;
+    };
 
     const e05=frame('e05');
     await open(5,'e05');
@@ -1118,7 +1127,8 @@ try{
     const e08DownstreamCounts=await page.evaluate(()=>Object.fromEntries(['e09','e10','e11'].map(key=>[
       key,Number(document.querySelector(`iframe[data-frame-key="${key}"]`).dataset.loadCount)
     ])));
-    await e08.locator('[data-key="restart"]').click();
+    await confirmRestart(e08,'[data-key="restart"]',
+      'Restart E08? This clears E08 and any later PAPER work (E09–E11). Earlier scenes stay.');
     await page.waitForFunction(counts=>Object.entries(counts).every(([key,count])=>
       Number(document.querySelector(`iframe[data-frame-key="${key}"]`).dataset.loadCount)>count),e08DownstreamCounts);
     assert.match(await e08.locator('#stage').innerText(),/opening/,'E08 restart resets its own PAPER story');
@@ -1144,7 +1154,8 @@ try{
     const e09DownstreamCounts=await page.evaluate(()=>Object.fromEntries(['e10','e11'].map(key=>[
       key,Number(document.querySelector(`iframe[data-frame-key="${key}"]`).dataset.loadCount)
     ])));
-    await e09.locator('#restart').click();
+    await confirmRestart(e09,'#restart',
+      'Restart E09? This clears E09 and any later PAPER work (E10–E11). Earlier scenes stay.');
     await page.waitForFunction(counts=>Object.entries(counts).every(([key,count])=>
       Number(document.querySelector(`iframe[data-frame-key="${key}"]`).dataset.loadCount)>count),e09DownstreamCounts);
     assert.match(await e09.locator('#stage').innerText(),/opening/,'E09 restart resets its own PAPER survey');
