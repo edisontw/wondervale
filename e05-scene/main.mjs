@@ -223,6 +223,9 @@ document.querySelectorAll('button[data-scene]').forEach(b=>b.addEventListener('c
     }
   }
   render();
+  if(action.scene==='nav'&&action.type==='restart'&&parent!==window){
+    parent.postMessage({type:'wondervale-alpha-e05-restart'},location.origin);
+  }
 }));
 $('replica-board').addEventListener('click',event=>{
   const target=event.target.closest('button[data-board-inspect]');

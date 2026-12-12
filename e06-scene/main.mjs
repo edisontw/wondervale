@@ -109,6 +109,9 @@ function applyAction(action,keyboardActivation=false){
    destination?.focus();
   }
  }
+ if(action.scene==='nav'&&action.type==='restart'&&parent!==window){
+  parent.postMessage({type:'wondervale-alpha-e06-restart',hash:location.hash},location.origin);
+ }
 }
 // Each PAPER location is a child-operated place, not a route inferred from artwork.
 // First tap moves Milo; a second tap inspects or places a reversible marker.

@@ -27,6 +27,19 @@ function boundStationTransfer(storage,text,e04){
   }catch{return null;}
 }
 
+// Resume only the latest station replay that still belongs to the current
+// replay-validated E04 draft. A stale, malformed, or unrelated snapshot fails
+// closed and leaves the PAPER scene at its ordinary fresh entry.
+export function replayedAlphaStationHash(storage){
+  try{
+    const e04=validateE04AlphaHandoff(null,storage);
+    const text=storage.getItem(ALPHA_E05_E06_KEY);
+    if(!boundStationTransfer(storage,text,e04))return null;
+    const saved=JSON.parse(text);
+    return typeof saved?.hash==='string'?saved.hash:null;
+  }catch{return null;}
+}
+
 // Bind the earned Station visit to the specific fictional E04 replay that
 // actually entered it. Independent PAPER previews remain playable but cannot
 // be combined with an unrelated E04 record to claim a continuous Alpha ledger.

@@ -1,4 +1,5 @@
-import {ALPHA_E05_E06_KEY,buildAlphaChronicle,recordAlphaStationTransfer} from './alpha-chronicle.mjs';
+import {decodeStationGardenTransfer} from '../authoring-labs/e05-e06-scene-transfer.mjs';
+import {ALPHA_E05_E06_KEY,buildAlphaChronicle,recordAlphaStationTransfer,replayedAlphaStationHash} from './alpha-chronicle.mjs';
 
 const scenes=[
   {slot:1,episode:'E01',title:'The Map Behind the Board',url:'../',frameKey:'e01'},
@@ -57,7 +58,32 @@ function frameFor(scene,initialUrl=null){
   return frame;
 }
 
-function entryUrlFor(scene){return new URL(scene.url,location.href).href;}
+function currentE05StationReplayHash(frame){
+  if(!frame||frame.dataset.loaded!=='true')return null;
+  try{
+    const doc=frame.contentDocument;
+    const link=doc?.getElementById('e06-paper');
+    if(!link||link.hidden||!link.hasAttribute('href')||!link.isConnected)return null;
+    const target=new URL(link.href,frame.contentWindow.location.href);
+    const expected=new URL('../e06-scene/',frame.contentWindow.location.href);
+    return target.origin===location.origin&&target.pathname===expected.pathname&&
+      target.search===expected.search&&decodeStationGardenTransfer(target.hash)?target.hash:null;
+  }catch{return null;}
+}
+
+function stationReplayHashFor(scene){
+  if(scene.frameKey!=='e05'&&scene.frameKey!=='e06')return null;
+  const e05=frames.get('e05');
+  if(e05)return scene.frameKey==='e06'?currentE05StationReplayHash(e05):null;
+  return replayedAlphaStationHash(localStorage);
+}
+
+function entryUrlFor(scene,baseHref=null){
+  const url=new URL(baseHref||scene.url,location.href);
+  const stationHash=stationReplayHashFor(scene);
+  if(stationHash)url.hash=stationHash;
+  return url.href;
+}
 
 function sceneAt(href){
   const url=new URL(href,location.href);
@@ -254,7 +280,8 @@ function bindSceneLinks(frame){
       if(frame.dataset.frameKey==='e05'&&destination.scene.frameKey==='e06'){
         recordAlphaStationTransfer(localStorage,frame.contentWindow.location.hash,destination.url.hash);
       }
-      show(destination.index,destination.url.href);
+      const reuseStationFrame=destination.scene.frameKey==='e05'&&frames.has('e05');
+      show(destination.index,reuseStationFrame?null:entryUrlFor(destination.scene,destination.url.href));
       if(keyboardE01Handoff)focusE02Begin(frames.get('e02'));
       if(keyboardE08Handoff)focusE09Begin(frames.get('e09'));
       if(keyboardE09Handoff)focusE10FirstAction(frames.get('e10'));
@@ -409,6 +436,8 @@ $('previous-scene').addEventListener('click',()=>show(current-1));
 $('next-scene').addEventListener('click',()=>show(current+1));
 window.addEventListener('storage',refreshAlphaChronicle);
 const restartBoundaries=new Map([
+  ['wondervale-alpha-e05-restart',{frameKey:'e05',slot:5,clearStation:true}],
+  ['wondervale-alpha-e06-restart',{frameKey:'e06',slot:7,refreshStation:true}],
   ['wondervale-alpha-e07-restart',{frameKey:'e07',slot:8}],
   ['wondervale-alpha-e08-restart',{frameKey:'e08',slot:9}],
   ['wondervale-alpha-e09-restart',{frameKey:'e09',slot:10}],
@@ -443,10 +472,30 @@ window.addEventListener('message',event=>{
   if(event.origin!==location.origin||!boundary)return;
   const source=frames.get(boundary.frameKey);
   if(!source||event.source!==source.contentWindow)return;
+  if(boundary.clearStation)localStorage.removeItem(ALPHA_E05_E06_KEY);
+  if(boundary.refreshStation){
+    const hash=event.data?.hash;
+    if(typeof hash==='string'&&decodeStationGardenTransfer(hash)&&
+       recordAlphaStationTransfer(localStorage,hash,hash)){
+      const e05=frames.get('e05');
+      try{
+        const link=e05?.contentDocument?.getElementById('e06-paper');
+        if(link){
+          const target=new URL('../e06-scene/',e05.contentWindow.location.href);
+          target.hash=hash;
+          link.href=target.href;
+        }
+      }catch{}
+    }
+  }
+  const resetFrames=new Set();
   for(const scene of scenes){
     if(scene.slot<=boundary.slot)continue;
     const downstream=frames.get(scene.frameKey);
-    if(downstream)loadEntry(downstream,entryUrlFor(scene));
+    if(downstream&&!resetFrames.has(downstream)){
+      resetFrames.add(downstream);
+      loadEntry(downstream,entryUrlFor(scene));
+    }
   }
   refreshAlphaChronicle();
 });
