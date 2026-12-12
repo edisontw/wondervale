@@ -121,6 +121,11 @@ function restoreKeyboardFocus(){
  const localFallback=request.containerId==='citation-controls'?
   localNext||localPrevious||local.find(enabled):
   localNext||local.find(enabled);
+ if(!(same&&enabled(same))&&request.key==='Save tested trial'&&state.trials.length===1){
+  const selectedTool=[...$('tools').querySelectorAll('button')].find(button=>
+   keyOf(button)===toolNames[tool]&&enabled(button));
+  if(selectedTool){selectedTool.focus();return;}
+ }
  const global=[...document.querySelectorAll('button')];
  const globalNext=global.slice(Math.max(0,request.globalIndex+1)).find(enabled)||
   global.find(enabled);
