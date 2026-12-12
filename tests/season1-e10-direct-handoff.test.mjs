@@ -6,6 +6,6 @@ test('E10 direct PAPER handoff fails closed on missing, forged, oversized and in
  assert.equal(decodeE10Handoff(''),null);
  assert.equal(decodeE10Handoff('#e10-paper=@@'),null);
  assert.equal(decodeE10Handoff('#e10-paper='+('A'.repeat(25000))),null);
- assert.equal(decodeE10Handoff('#e10-paper='+btoa(JSON.stringify([{type:'start'}))),null);
+ assert.equal(decodeE10Handoff('#e10-paper='+btoa(JSON.stringify([{type:'start'}]))),null);
  assert.equal(decodeE10Handoff('#e10-paper='+btoa(JSON.stringify([{type:'finish-paper',rights:['open']}]))),null);
 });

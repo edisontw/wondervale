@@ -21,6 +21,12 @@ let gardenWorldView='now',flowChannel='blocked',flowPhase='first',stepsView='fir
 const a=(type,value)=>({scene:'story',action:value===undefined?{type}:{type,value}});
 const n=type=>({scene:'nav',type});
 const w=(type,value)=>({scene:'walkthrough',type,...(value===undefined?{}:{value})});
+function replaceRestartEntry(){
+ const fragment=linkedE04&&linkedE05&&linkedE06?
+  encodeMemoryGardenShortcut(linkedE04,linkedE05,linkedE06,state)||'':
+  linkedE06?encodeTransfer(linkedE06,state)||'':'';
+ history.replaceState(null,'',location.pathname+location.search+fragment);
+}
 const rows=[
  ['start','Begin Finn’s PAPER idea',a('start')],
  ['walk-entry','Walk Milo to Entry',a('walk','entry')],
@@ -62,8 +68,12 @@ const groups={'walkthrough-controls':walkRows,'walk-controls':rows.slice(0,7),'t
 for(const [host,items] of Object.entries(groups))for(const [key,label,action] of items){
  const b=document.createElement('button');b.type='button';b.dataset.key=key;b.textContent=label;
  b.addEventListener('click',()=>{state=dispatch(state,action);
- if(action.scene==='nav'&&action.type==='restart')linkedE08=freshE08();
- render();});$(host).append(b);
+  const restarted=action.scene==='nav'&&action.type==='restart';
+  if(restarted){linkedE08=freshE08();replaceRestartEntry();}
+  render();
+  if(restarted&&window.parent!==window)
+   window.parent.postMessage({type:'wondervale-alpha-e07-restart'},location.origin);
+  });$(host).append(b);
 }
 const names={milo:'Milo',resident:'Traveler',water:'Water'};
 const results=t=>['milo','resident','water'].map(k=>names[k]+': '+(t[k]?(t[k].pass?'PASS':'BLOCKED'):'NOT TESTED')).join(' · ');
@@ -74,7 +84,10 @@ const placementTargets=new Map([
  ['2,5',{value:'lower-offset',symbol:'↓',label:'Try the longer lower detour, then test all three uses.'}]
 ]);
 function draw(layout,snapshot){
- const root=$('board');root.replaceChildren();const C=new Set(layout.footprint),P=new Set(layout.traces.resident.path),W=new Set(layout.traces.water.path);
+ const root=$('board');
+ const focusedCell=root.contains(document.activeElement)&&document.activeElement.matches('button[data-placement-target]')
+  ?document.activeElement.dataset.cell:null;
+ root.replaceChildren();const C=new Set(layout.footprint),P=new Set(layout.traces.resident.path),W=new Set(layout.traces.water.path);
  let conflicts=0,activeTargets=0;
  for(let y=0;y<7;y++)for(let x=0;x<8;x++){
   const id=x+','+y,c=C.has(id),p=P.has(id),w=W.has(id),target=placementTargets.get(id),
@@ -93,6 +106,13 @@ function draw(layout,snapshot){
  }
  root.setAttribute('aria-label','Synthetic connector board. Current layout '+layout.layout+
   '; '+conflicts+' overlap cells; '+activeTargets+' direct snap targets are available.');
+ if(focusedCell){
+  const targets=[...root.querySelectorAll('button[data-placement-target]')];
+  const cellIndex=cell=>{const [x,y]=cell.split(',').map(Number);return y*8+x;};
+  const currentIndex=cellIndex(focusedCell);
+  (targets.find(target=>target.dataset.cell===focusedCell)||
+   targets.find(target=>cellIndex(target.dataset.cell)>currentIndex)||targets[0]||root).focus();
+ }
 }
 function drawGardenWorld(){
  const paper=gardenCareWorld(linkedE06),panel=$('e06-world');
@@ -192,6 +212,12 @@ function render(){
  for(const el of document.querySelectorAll('[data-walk-point]'))
   el.dataset.here=String(el.dataset.walkPoint===v.walkthrough.position);
  $('stage').textContent='E07 '+s.stage+' · '+v.screen+' · production LOCKED';
+ const lastAction=state.history.at(-1),waterTrial=s.revisedTrials.water||s.firstTrials.water;
+ const inlineWaterFeedback=v.screen==='connector'&&lastAction?.scene==='story'&&
+  lastAction.action?.type==='trial'&&lastAction.action.value==='water'&&waterTrial?.pass===false;
+ const dialogue=$('dialogue'),inlineDialogue=$('dialogue-inline');
+ if(inlineWaterFeedback){inlineDialogue.hidden=false;inlineDialogue.append(dialogue);}
+ else{$('stage').after(dialogue);inlineDialogue.hidden=true;}
  $('speaker').textContent=s.speaker;$('line').textContent=s.line;
  $('milo').textContent='Milo at '+s.milo.replaceAll('-',' ');
  $('observed').textContent='Looked at: '+(s.observed.join(', ')||'nothing yet');

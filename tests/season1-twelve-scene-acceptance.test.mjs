@@ -50,6 +50,21 @@ test('every available location has an actual browser entry and a child-journey r
  assert.notEqual(slots[5].location,slots[6].location);
 });
 
+test('each E07–E11 reset boundary has an incoming-handoff Restart/Reload browser regression',()=>{
+ const regressions=[
+  ['E07','tests/season1-e07-restart-reload-browser.mjs'],
+  ['E08','tests/season1-e07-e08-scene-transfer-browser.mjs'],
+  ['E09','tests/season1-e09-e10-scene-transfer-browser.mjs'],
+  ['E11','tests/season1-e10-e11-scene-transfer-browser.mjs']
+ ];
+ for(const [scene,path] of regressions){
+  assert.ok(exists(path),scene+' reset/reload browser regression is missing');
+  const source=file(path);
+  assert.match(source,/restart/i,scene+' browser regression must exercise Restart');
+  assert.match(source,/page\.reload\(\)/,scene+' browser regression must verify Reload');
+ }
+});
+
 test('E04 remains an explicit approval barrier; synthetic E05–E11 never mint release rights',()=>{
  assert.equal(SCENES[0].status,'blocked-design');
  assert.equal(SCENES[0].lab,null);

@@ -1,7 +1,7 @@
 // E05 future scene shell: composed authoring-only actions, never a production ledger.
 // The E04 canonical checkpoint, authorized foyer access and genuine station records
 // do not exist yet. Keep this model OUT of static production packages.
-import * as Story from '../authoring-labs/station-story-model.mjs';
+import * as Story from '../engine/station-story-model.mjs';
 import * as Sources from '../authoring-labs/station-sources-model.mjs';
 
 export const VERSION='e05-scene-paper-shell-v1';

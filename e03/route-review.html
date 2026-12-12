@@ -1,7 +1,30 @@
 <!doctype html>
 <html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Wondervale · M1 道路走查</title><link rel="stylesheet" href="route-review.css?depth=2"></head>
-<body><main><header><h1>M1 道路與人物檢查</h1><p>圖像已獲視覺 PASS；此頁檢查人物落腳與前後遮擋，不寫入遊戲進度。</p></header><nav aria-label="畫面與道路"><button data-art="m1" aria-pressed="true">M1 修訂版</button><button data-art="m0" aria-pressed="false">M0 原圖</button><span class="divider"></span><button data-route="S" aria-pressed="true">階梯</button><button data-route="N" aria-pressed="false">窄拱廊</button><button data-route="L" aria-pressed="false">外側寬路</button></nav>
+<body><main><header><h1 id="page-title">M1 道路與人物檢查</h1><p id="page-intro">圖像已獲視覺 PASS；此頁檢查人物落腳與前後遮擋，不寫入遊戲進度。</p></header><nav id="route-art-controls" aria-label="畫面與道路"><button data-art="m1" aria-pressed="true">M1 修訂版</button><button data-art="m0" aria-pressed="false">M0 原圖</button><span class="divider"></span><button data-route="S" aria-pressed="true">階梯</button><button data-route="N" aria-pressed="false">窄拱廊</button><button data-route="L" aria-pressed="false">外側寬路</button><button id="boundary-mode" aria-pressed="false">M0 邊界描點工具</button></nav>
 <section class="frame"><div class="world"><img id="plate" alt="Market Lane 修訂圖"><canvas id="guide" aria-hidden="true" width="1672" height="941"></canvas><div id="contact" aria-hidden="true"></div><div id="actor"><svg viewBox="60 0 490 990" aria-hidden="true"><image href="../public/art/trio-sprites.webp" width="1536" height="1024"/></svg><span>Milo</span></div><canvas id="foreground" aria-hidden="true" width="1672" height="941"></canvas></div></section>
+<section id="boundary-panel" class="boundary-panel" hidden aria-label="M0 邊界描點工具">
+ <h2>Trace inputs · 邊界描點輸入</h2>
+ <p class="warning">只記錄人工描繪的圖像座標，不推定可走區、障礙物或 clearance，也不代表 Owner 核准。請在 Owner 審閱後再採用。</p>
+ <div class="boundary-controls">
+  <label>描點形式<select id="trace-form"><option value="open-polyline">開放折線</option><option value="closed-outline">閉合外框</option></select></label>
+  <label>Trace 名稱<input id="trace-label" type="text" placeholder="由審閱者填寫"></label>
+  <label>來源／審閱參考（選填）<input id="trace-reference" type="text" placeholder="連結、截圖或 Owner 指示"></label>
+  <button id="undo-point" type="button">復原最後一點</button><button id="clear-points" type="button">清除描點</button><button id="export-trace" type="button">匯出 JSON</button>
+ </div>
+ <p class="small-note">點位小數來自顯示／原圖座標轉換；實際輸入精度仍受目前瀏覽器縮放、裝置 pixel ratio 與 pointer 位置影響。</p>
+ <p id="trace-count" role="status">尚無描點。點擊 M0 圖片，依序加入 trace points。</p>
+ <ol id="trace-points" aria-label="依序排列的 source-image 描點"></ol>
+ <section class="display-observation" aria-labelledby="display-observation-heading">
+  <h3 id="display-observation-heading">Display observations · 顯示觀察</h3>
+  <p>此區只記錄當下瀏覽器 viewport 與圖片縮放／裁切資訊，不會加入邊界描點。</p>
+  <label>觀察筆記（選填）<textarea id="display-note" rows="2" placeholder="只寫畫面觀察；不要在此推定 clearance"></textarea></label>
+  <button id="record-display" type="button">記錄目前顯示觀察</button><button id="clear-observations" type="button">清除顯示觀察</button>
+  <label class="file-label">匯入既有推車 DOM trace（可選）<input id="envelope-file" type="file" accept="application/json,.json"></label>
+  <label class="check-label"><input id="show-envelope" type="checkbox" disabled> 顯示相鄰 frame 的保守 DOM 顯示包絡</label>
+  <p class="small-note">包絡是已擷取 DOM bounding box 的 source-plane 顯示觀察，不是輪胎接地、轉向或實體安全邊界。</p><p id="envelope-status" role="status" class="small-note">尚未匯入 DOM envelope。</p>
+  <ol id="display-observations" aria-label="獨立的 display observations"></ol>
+ </section>
+</section>
 <section class="dock" aria-live="polite"><strong id="route-name"></strong><p id="note"></p><p id="position"></p></section>
-<nav aria-label="走查控制"><button id="previous">上一步</button><button id="next">下一步</button><button id="walk">走完整段</button><button id="reset">回到起點</button><button id="guides" aria-pressed="false">顯示路線草案</button><label><input id="cart" type="checkbox"> 看推車停點草案</label></nav>
+<nav id="route-step-controls" aria-label="走查控制"><button id="previous">上一步</button><button id="next">下一步</button><button id="walk">走完整段</button><button id="reset">回到起點</button><button id="guides" aria-pressed="false">顯示路線草案</button><label><input id="cart" type="checkbox"> 看推車停點草案</label></nav>
 <p class="warning" id="limits">人物經過欄杆、貨箱與門柱後方時會被遮住。三路完整通行與推車轉彎仍待遊戲驗證；本頁的點、線與停點是檢查用草案。</p><p><a href="./">現有 M0 可玩預覽</a></p></main><script type="module" src="route-review.mjs?depth=2"></script></body></html>

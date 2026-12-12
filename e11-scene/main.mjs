@@ -22,8 +22,8 @@ import {paperE10UseRevisit} from './e10-use-revisit.mjs';
 import {paperHillTraceRevisit,PAPER_FUTURE_STOPS,freshFutureMarker,restoreFutureMarker,dispatchFutureMarker,paperFutureCheckDialogue,paperFutureMarkerChronicle} from './hill-trace-revisit.mjs';
 import {inspectPaperRole} from './role-inspection.mjs';
 import {PAPER_QUESTIONS,PAPER_CHECKS,draftPaperVerification} from './verification-plan.mjs';
-import {view as viewE10} from '../authoring-labs/unnamed-story-model.mjs';
-import {encodeLoopTransfer,decodeLoopTransfer} from '../authoring-labs/e10-e11-scene-transfer.mjs';
+import {view as viewE10} from '../e10-scene/unnamed-story-model.mjs';
+import {encodeLoopTransfer,decodeLoopTransfer} from '../e10-scene/e10-e11-scene-transfer.mjs';
 import {paperChronicle} from '../authoring-labs/e03-e11-paper-chronicle.mjs';
 import {decodeE07Handoff} from './e07-direct-handoff.mjs';
 import {decodeE05Handoff} from './e05-direct-handoff.mjs';
@@ -67,6 +67,15 @@ const returnModelLines={
 };
 const returnModelButtons=[...$('return-models').querySelectorAll('button')];
 let selectedReturnModel=null;
+function paperTransferFragment(){
+ return linkedE10&&encodeLoopTransfer(linkedE10,state,upstream,linkedQuestionTrial,
+  paperHillTraceRevisit(linkedE10,upstream,linkedQuestionTrial)?markerTrial:null,
+  paperE10UseRevisit(linkedE10,linkedUseTrial)?linkedUseTrial:null);
+}
+function replaceEntryFragment(){
+ const fragment=paperTransferFragment();
+ history.replaceState(null,'',location.pathname+location.search+(fragment||''));
+}
 function showReturnModel(id){
  selectedReturnModel=id;
  for(const button of returnModelButtons)
@@ -83,12 +92,57 @@ function clearPlan(){selectedUnknown=null;draftChecks={};planFeedback='';}
 function clearReflection(){reflectionChoices={};reflectionFocus=null;followUpQuestion=null;followUpAction=null;followUpStop=null;}
 const adjacent=(a,b)=>{const [r,c]=a.split(',').map(Number),[s,d]=b.split(',').map(Number);return Math.abs(r-s)+Math.abs(c-d)===1;};
 const validCell=x=>/^[0-2],[0-3]$/.test(x)&&!BOUNDARY.includes(x);
+let keyboardFocusRequest=null;
+document.addEventListener('click',event=>{
+ if(event.detail!==0)return;
+ const source=event.target instanceof Element?event.target.closest('button'):null;
+ if(!source)return;
+ const container=source.parentElement;
+ const siblings=[...(container?.querySelectorAll('button')||[])];
+ const all=[...document.querySelectorAll('button')];
+ const request={source,container,containerId:container?.id||'',
+  key:source.dataset.focusKey||source.id||source.getAttribute('aria-label')||source.textContent.trim(),
+  siblingIndex:siblings.indexOf(source),globalIndex:all.indexOf(source)};
+ keyboardFocusRequest=request;
+ setTimeout(()=>{if(keyboardFocusRequest===request)keyboardFocusRequest=null;},0);
+},true);
+function restoreKeyboardFocus(){
+ const request=keyboardFocusRequest;keyboardFocusRequest=null;
+ if(!request)return;
+ const enabled=button=>!button.disabled&&button.getClientRects().length>0;
+ const keyOf=button=>button.dataset.focusKey||button.id||
+  button.getAttribute('aria-label')||button.textContent.trim();
+ const container=request.container.isConnected?request.container:
+  (request.containerId?$(request.containerId):null);
+ const local=[...(container?.querySelectorAll('button')||[])];
+ const same=local.find(button=>keyOf(button)===request.key);
+ const localNext=local.slice(Math.max(0,request.siblingIndex+1)).find(enabled);
+ const localPrevious=local.slice(0,Math.max(0,request.siblingIndex)).reverse().find(enabled);
+ const localFallback=request.containerId==='citation-controls'?
+  localNext||localPrevious||local.find(enabled):
+  localNext||local.find(enabled);
+ if(!(same&&enabled(same))&&request.key==='Save tested trial'&&state.trials.length===1){
+  const selectedTool=[...$('tools').querySelectorAll('button')].find(button=>
+   keyOf(button)===toolNames[tool]&&enabled(button));
+  if(selectedTool){selectedTool.focus();return;}
+ }
+ const global=[...document.querySelectorAll('button')];
+ const globalNext=global.slice(Math.max(0,request.globalIndex+1)).find(enabled)||
+  global.find(enabled);
+ (same&&enabled(same)?same:localFallback||globalNext)?.focus();
+}
 function clearDependentPaperViews(){
  needsRetestHistory=[];
  returnSteps=[];tableRetestHistory=[];crossingRetestHistory=[];clearReflection();markerTrial=freshFutureMarker();
  roleWalkHistory=[];sharedUseHistory=[];atlasRepairHistory=[];atlasStage='now';atlasFocus='garden';
 }
-function act(action){clearDependentPaperViews();state=dispatch(state,action);render();}
+function act(action){
+ const previousCitation=state.citation;
+ clearDependentPaperViews();state=dispatch(state,action);render();
+ // Reveal the optional cue after a child chooses it without scrolling its replacement focus away.
+ if(action.type==='cite-earlier'&&state.citation&&state.citation!==previousCitation)
+  $('citation-rationale-prompt').scrollIntoView({block:'nearest',inline:'nearest'});
+}
 function undoModelAction(){
  if(!state.history.length)return;
  // Reconstruct prior state from valid child actions, not by editing derived flags.
@@ -98,6 +152,7 @@ function undoModelAction(){
 }
 function button(host,name,handler,disabled=false,pressed=false){
  const b=document.createElement('button');b.type='button';b.textContent=name;b.disabled=disabled;
+ b.dataset.focusKey=name;
  if(pressed)b.setAttribute('aria-pressed','true');
  b.addEventListener('click',handler);host.append(b);return b;
 }
@@ -116,6 +171,7 @@ function board(){
   const quiet=state.layout.quiet.includes(cell),activity=state.layout.activity.includes(cell);
   const access=state.layout.access.includes(cell),milo=state.position===cell;
   const b=document.createElement('button');b.type='button';b.className='cell';
+  b.dataset.focusKey='Cell '+cell;
   if(blocked)b.classList.add('boundary');
   if(quiet)b.classList.add('quiet');if(activity)b.classList.add('activity');
   if(access)b.classList.add('access');if(milo)b.classList.add('milo');
@@ -177,6 +233,8 @@ function comparison(){
  $('citation').textContent=state.citation?
   'SYNTHETIC earlier-discovery label: '+titles[state.citation]+'. No verified source or canonical E10 handoff.':
   'No earlier model clue selected.';
+ $('citation-rationale-prompt').hidden=!state.citation;
+ $('jump-to-loop-check').hidden=!state.citation;
 }
 function loopHints(){
  if(state.history.at(-1)?.type!=='check-loop'||state.loopChecked)return [];
@@ -254,7 +312,11 @@ function drawPaperLoop(){
 
 function review(){
  const host=$('review-controls');host.replaceChildren();
- button(host,'Review NONCANONICAL finale',()=>act({type:'review-preview'}),
+ button(host,'Review NONCANONICAL finale',event=>{
+  act({type:'review-preview'});
+  if(event.isTrusted&&event.detail===0)
+   window.parent.postMessage({type:'wondervale-alpha-keyboard-review-complete'},location.origin);
+ },
   state.reviewed||!state.comparison||!state.citation||!state.loopChecked||
   !USERS.every(id=>state.tests[id]?.passed));
  const p=projection(state);
@@ -581,7 +643,7 @@ function worldRevisit(){
  if(!model){roleCell=null;clearPlan();return;}
  const choices=$('revisit-focus');choices.replaceChildren();
  for(const [id,name] of [['quiet_reader','Trace quiet reader'],['activity_group','Trace activity group']])
-  button(choices,name,()=>{revisitFocus=id;roleCell=null;clearPlan();worldRevisit();},false,revisitFocus===id);
+  button(choices,name,()=>{revisitFocus=id;roleCell=null;clearPlan();worldRevisit();restoreKeyboardFocus();},false,revisitFocus===id);
  miniBoard($('revisit-first'),model.first,revisitFocus,'FIRST');
  miniBoard($('revisit-now'),model.now,revisitFocus,'NOW');
  $('revisit-first-result').textContent='FIRST '+titles[revisitFocus]+': '+
@@ -894,11 +956,10 @@ function render(){
  e10NeedsWorld();
  e10UseWorld();
  const linked=linkedE10&&viewE10(linkedE10);
- const fragment=linkedE10&&encodeLoopTransfer(linkedE10,state,upstream,linkedQuestionTrial,
-  paperHillTraceRevisit(linkedE10,upstream,linkedQuestionTrial)?markerTrial:null,
-  paperE10UseRevisit(linkedE10,linkedUseTrial)?linkedUseTrial:null);
- $('e10-return').hidden=!fragment;
- if(fragment)$('e10-return').href='../e10-scene/'+fragment;
+ const fragment=paperTransferFragment();
+ const returnLink=$('e10-return');
+ returnLink.hidden=true;returnLink.removeAttribute('href');
+ if(fragment){returnLink.href='../e10-scene/'+fragment;returnLink.hidden=false;}
  const fullMemory=!!(linked?.finishedPaper&&upstream?.e04&&upstream?.e05);
  $('e04-e05-context').hidden=!fullMemory;
  $('e04-e05-context').textContent=fullMemory?
@@ -933,16 +994,19 @@ function render(){
  $('story-line').textContent=paperE11Story(state);
  $('undo-paper').disabled=!state.history.length;
  controls();board();tests();comparison();map();drawPaperLoop();review();worldRevisit();visitorWalk();returnRoute();reflection();
+ restoreKeyboardFocus();
 }
 $('access').addEventListener('click',()=>act({type:'place',tokenId:'access',cells:['1,1','1,2']}));
 $('lift-quiet').addEventListener('click',()=>act({type:'lift',tokenId:'quiet'}));
 $('lift-activity').addEventListener('click',()=>act({type:'lift',tokenId:'activity'}));
 $('check-loop').addEventListener('click',()=>act({type:'check-loop'}));
+$('jump-to-loop-check').addEventListener('click',()=>
+ $('map').querySelector('button:not(:disabled)')?.focus());
 $('loop-first').addEventListener('click',()=>{mapView='first';drawPaperLoop();});
 $('loop-now').addEventListener('click',()=>{mapView='now';drawPaperLoop();});
 $('begin').addEventListener('click',()=>{begun=true;render();});
 $('e10-callback').addEventListener('click',()=>{if(state.reviewed){screen='callback';render();}});
 $('e11-back').addEventListener('click',()=>{screen='trial';render();});
 $('undo-paper').addEventListener('click',undoModelAction);
-$('restart').addEventListener('click',()=>{tool='walk';begun=false;screen='trial';revisitFocus='quiet_reader';roleCell=null;mapView='now';clearPlan();act({type:'reset'});});
+$('restart').addEventListener('click',()=>{tool='walk';begun=false;screen='trial';revisitFocus='quiet_reader';roleCell=null;mapView='now';clearPlan();act({type:'reset'});replaceEntryFragment();});
 render();

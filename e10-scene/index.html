@@ -112,6 +112,7 @@ button:disabled{opacity:.48;cursor:not-allowed}button:focus-visible{outline:3px 
 <p><a id="e11-paper" hidden href="../e11-scene/">Visit E11 independent shared-space PAPER trial — not an official unlock</a></p>
 <div class="dialogue" aria-live="polite"><strong id="speaker">Milo</strong>: <span id="line"></span><div id="stage"></div></div>
 <div id="story-reaction" class="dialogue" role="status" aria-live="polite" data-beat="arrival"><strong id="story-reaction-speaker">Nia</strong>: <span id="story-reaction-line">What do we know?</span><div id="story-reaction-evidence">PAPER story reactions follow Milo’s actions, not a historical source.</div></div><div class="controls"><button id="e09-callback" disabled>Review E09 PAPER field notes</button><button id="e10-back" hidden>Return to E10 courtyard</button></div><section id="e09-notes" class="panel" hidden><h2>Looking back at the hill</h2><p id="e09-observation" class="paper">No linked field observations.</p><p>The upper hill remains CLOSED. An unidentified mark was observed in a fictional lower survey. It does not prove a real safe entrance, a date, or a place name. No E09 completion is imported.</p></section>
+<p class="paper" id="e10-refresh-note">Your E10 work is not saved. Choose “Restart story” to start E10 again; your E09 clues stay. If you refresh the whole game, it starts at Scene 1. The E09 clues will be gone, but earlier saves stay.</p>
 <div class="controls"><button data-action="start">Begin Milo's investigation</button></div>
 <div class="columns" id="e10-work">
 <section class="panel"><h2>1. Walk Milo and look</h2>
@@ -172,7 +173,7 @@ button:disabled{opacity:.48;cursor:not-allowed}button:focus-visible{outline:3px 
 </section>
 <p><small>Useful English: “I see…” · “It could be…” · “They need…” · “Can both fit?” · “We don't know yet.” Use Tab and Enter/Space, or touch/click. No score, account, timer, speech or storage.</small></p>
 <script type="module">
-import {fresh,dispatch,can,view} from '../authoring-labs/unnamed-story-model.mjs';
+import {fresh,dispatch,can,view} from './unnamed-story-model.mjs';
 import {TRACES,USE_TAGS,NEEDS,SLOTS} from '../engine/s01e10-authoring-prototype.mjs';
 import {view as viewE09} from '../e09-scene/scene-model.mjs';
 import {hillWorld} from './hill-world.mjs';
@@ -180,9 +181,9 @@ import {clueSource,freshTrial,dispatchTrial,viewTrial} from './clue-transfer.mjs
 import {questionSource,freshTrial as freshQuestion,dispatchTrial as dispatchQuestion,viewTrial as viewQuestion} from './hill-question.mjs';
 import {CARDS as GROUND_CARDS,groundSource,freshTrial as freshGroundTrial,dispatchTrial as dispatchGround,viewTrial as viewGround} from './hill-ground-provenance.mjs';
 import {source as useSource,freshTrial as freshUseTrial,dispatchTrial as dispatchUse,viewTrial as viewUse} from './use-staging.mjs';
-import {decodeUnnamedTransfer,encodeUnnamedTransfer} from '../authoring-labs/e09-e10-scene-transfer.mjs';
-import {decodeMemoryCourtyard,encodeMemoryCourtyard} from '../authoring-labs/e04-e10-scene-transfer.mjs';
-import {decodeLoopTransfer,encodeLoopTransfer} from '../authoring-labs/e10-e11-scene-transfer.mjs';
+import {decodeUnnamedTransfer,encodeUnnamedTransfer} from './e09-e10-scene-transfer.mjs';
+import {decodeMemoryCourtyard,encodeMemoryCourtyard} from './e04-e10-scene-transfer.mjs';
+import {decodeLoopTransfer,encodeLoopTransfer} from './e10-e11-scene-transfer.mjs';
 import {fresh as freshE11} from '../engine/s01e11-authoring-prototype.mjs';
 import {encodeE10Handoff} from '../e11-scene/e10-direct-handoff.mjs';
 import {source as e11RecheckSource,check as checkE11Need,SLOTS as RECHECK_SLOTS} from './e11-need-recheck.mjs';
@@ -196,10 +197,40 @@ const linkedE04=upstream?.e04||null,linkedE05=upstream?.e05||null;
 let linkedE11=loop?.e11||null;
 let recheckRole=null,recheckSlot=null;
 let linkedMarkerTrial=loop?.markerTrial||null;
+function replaceRestartEntry(){
+ let fragment=linkedE04&&linkedE05&&linkedE06&&linkedE07&&linkedE08&&linkedE09?
+  encodeMemoryCourtyard(linkedE04,linkedE05,linkedE06,linkedE07,linkedE08,linkedE09,state)||'':'';
+ if(!fragment&&linkedE08&&linkedE09)
+  fragment=encodeUnnamedTransfer(linkedE08,linkedE09,state,linkedE07,linkedE06)||'';
+ history.replaceState(null,'',location.pathname+location.search+fragment);
+}
 const linkedHillWorld=hillWorld(linkedE09);
 const linkedClueSource=clueSource(linkedE08,linkedE09);
 const linkedQuestionSource=questionSource(linkedE07,linkedE08,linkedE09);
 const linkedGroundSource=groundSource(linkedE09);
+let keyboardWalkFocusRequest=null;
+document.addEventListener('click',event=>{
+ if(event.detail!==0)return;
+ const source=event.target instanceof Element?
+  event.target.closest('button[data-anchor],button[data-action="walk"]'):null;
+ if(!source)return;
+ const direct=source.matches('button[data-anchor]');
+ const selector=direct?'button[data-anchor]':'button[data-action="walk"]';
+ const choices=[...document.querySelectorAll(selector)];
+ const request={selector,key:direct?source.dataset.anchor:source.dataset.value,
+  index:choices.indexOf(source),direct};
+ keyboardWalkFocusRequest=request;
+ setTimeout(()=>{if(keyboardWalkFocusRequest===request)keyboardWalkFocusRequest=null;},0);
+},true);
+function restoreKeyboardWalkFocus(){
+ const request=keyboardWalkFocusRequest;keyboardWalkFocusRequest=null;
+ if(!request)return;
+ const enabled=button=>!button.disabled&&button.getClientRects().length>0;
+ const choices=[...document.querySelectorAll(request.selector)];
+ const same=choices.find(button=>(request.direct?button.dataset.anchor:button.dataset.value)===request.key);
+ const next=choices.slice(Math.max(0,request.index+1)).find(enabled)||choices.find(enabled);
+ (same&&enabled(same)?same:next)?.focus();
+}
 let groundTrial=freshGroundTrial();
 let useTrial=loop?.useTrial||freshUseTrial();
 let questionTrial=loop?.questionTrial||freshQuestion();
@@ -573,6 +604,7 @@ function render(){
  renderGround();
  renderUseStage();
  for(const b of document.querySelectorAll('button[data-action]'))b.disabled=!can(state,action(b));
+ restoreKeyboardWalkFocus();
 }
 document.addEventListener('click',e=>{
  const b=e.target.closest('button[data-action]');if(!b)return;
@@ -643,6 +675,13 @@ $('ground-provenance-reset').addEventListener('click',()=>{
 });
 for(const [id,role] of [['recheck-reader','quiet_reader'],['recheck-group','activity_group']])
  $(id).addEventListener('click',()=>{recheckRole=role;recheckSlot=null;renderE11NeedRecheck();});
-$('restart').addEventListener('click',()=>{recheckRole=null;recheckSlot=null;useTrial=freshUseTrial();groundTrial=freshGroundTrial();state=fresh();linkedE11=null;linkedMarkerTrial=null;clueTrial=freshTrial();questionTrial=freshQuestion();screen='courtyard';comparisonLayer='now';render();});
+$('restart').addEventListener('click',()=>{
+ recheckRole=null;recheckSlot=null;useTrial=freshUseTrial();groundTrial=freshGroundTrial();
+ state=fresh();linkedE11=null;linkedMarkerTrial=null;clueTrial=freshTrial();
+ questionTrial=freshQuestion();screen='courtyard';comparisonLayer='now';
+ replaceRestartEntry();render();
+ if(window.parent!==window)
+  window.parent.postMessage({type:'wondervale-alpha-e10-restart'},location.origin);
+});
 render();
 </script></main></body></html>

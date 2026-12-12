@@ -19,6 +19,8 @@ try{
    };
    assert.match(await page.locator('.notice').innerText(),/AUTHORING ONLY/);
    assert.match(await page.locator('.notice').innerText(),/CLOSED/);
+   assert.deepEqual(await page.locator('#walk-controls [data-key]').evaluateAll(els=>els.map(el=>el.dataset.key)),
+    ['start','walk-base','walk-landing','walk-side'],'the default walking control order is unchanged');
    assert.equal(await b('undo').isDisabled(),true);
    assert.equal(await b('observe').isDisabled(),true);
    assert.equal(await page.locator('#live-viewfinder').getAttribute('data-lit'),'false');
@@ -27,9 +29,26 @@ try{
    assert.match(await page.locator('#lamp-state').innerText(),/Not enough light/);
    assert.equal(await page.locator('#live-viewfinder [data-live-mark]').count(),0);
    assert.equal(await b('observe').isDisabled(),true);
+   const compactOneLamp=viewport.width<=700&&viewport.height<=568;
+   assert.equal(await page.locator('#one-lamp-recovery').isVisible(),compactOneLamp,
+    'the compact one-lamp recovery keeps the reason and existing next action together');
+   if(compactOneLamp){
+    assert.match(await page.locator('#live-view-note').innerText(),/Turn on both lower MODEL lamps/);
+    assert.equal(await b('walk-landing').evaluate(el=>el.parentElement.id),'one-lamp-recovery');
+    const bounds=await page.locator('#one-lamp-recovery').evaluate(root=>
+     Object.fromEntries(['#lamp-state','#live-view-note','[data-key="walk-landing"]'].map(selector=>{
+      const r=root.querySelector(selector).getBoundingClientRect();return[selector,{top:r.top,bottom:r.bottom,viewport:innerHeight}];
+     })));
+    assert.ok(Object.values(bounds).every(box=>box.top>=0&&box.bottom<=box.viewport),JSON.stringify(bounds));
+   }
    assert.equal(await target('base').getAttribute('aria-current'),'location');
    assert.equal(await target('side').isDisabled(),true);
-   await move('lower-landing');await hit('inspect-b');await hit('lamp-b');await move('base',true);await hit('observe');
+   await move('lower-landing');
+   assert.equal(await page.locator('#one-lamp-recovery').isVisible(),false,'recovery closes after the next walk action');
+   assert.equal(await b('walk-landing').evaluate(el=>el.parentElement.id),'walk-controls');
+   assert.deepEqual(await page.locator('#walk-controls [data-key]').evaluateAll(els=>els.map(el=>el.dataset.key)),
+    ['start','walk-base','walk-landing','walk-side'],'the original control order is restored');
+   await hit('inspect-b');await hit('lamp-b');await move('base',true);await hit('observe');
    assert.match(await page.locator('#first').innerText(),/base/);
    assert.equal(await page.locator('#live-viewfinder').getAttribute('data-lit'),'true');
    assert.equal(await page.locator('#live-viewfinder [data-live-mark]').count(),3);
@@ -104,6 +123,24 @@ try{
   assert.match(await p.locator('#inspected').innerText(),/brackets/);
   await p.locator('[data-key="walk-landing"]').focus();await p.keyboard.press('Enter');
   assert.match(await p.locator('#milo').innerText(),/lower landing/);
+  assert.equal(await p.evaluate(()=>document.activeElement.dataset.anchor),'side',
+   'keyboard use of the named walk action continues at the next reachable safe anchor');
+  await p.keyboard.press('Enter');
+  assert.match(await p.locator('#milo').innerText(),/side/);
+  assert.equal(await p.evaluate(()=>document.activeElement.dataset.anchor),'lower-landing',
+   'focus wraps to the remaining reachable safe anchor instead of the page body');
+  await p.keyboard.press('Enter');
+  assert.match(await p.locator('#milo').innerText(),/lower landing/);
+  assert.equal(await p.evaluate(()=>document.activeElement.dataset.anchor),'side');
+  await p.locator('[data-key="restart"]').focus();await p.keyboard.press('Enter');
+  for(const key of ['start','inspect-brackets','inspect-boundary','inspect-a']){
+   await p.locator(`[data-key="${key}"]`).focus();await p.keyboard.press('Enter');
+  }
+  const lampA=p.locator('[data-key="lamp-a"]');await lampA.focus();await p.keyboard.press('Enter');
+  assert.equal(await lampA.evaluate(el=>el===document.activeElement),true,
+   'keyboard lamp activation keeps focus on the activated control');
+  assert.equal(await p.locator('#one-lamp-recovery').isVisible(),true,
+   'compact one-lamp feedback is available without moving keyboard focus');
  }finally{await ctx.close();}
  console.log('E08 isolated scene Chromium PASS: four viewports, keyboard, partial light, two views, callback, restart');
 }finally{await browser.close();}

@@ -13,6 +13,9 @@ h1{font-size:1.35rem;margin:.1rem 0}h2{font-size:1.07rem;margin:.2rem 0 .5rem}
 button{font:inherit;min-width:44px;min-height:44px;padding:.4rem .55rem;border:2px solid #53746c;border-radius:.45rem;background:#f8faf5;color:#203c36;cursor:pointer}
 button:disabled{opacity:.5;cursor:not-allowed}
 button:focus-visible{outline:3px solid #a56815;outline-offset:2px}
+#citation-controls button:focus-visible{scroll-margin-block:8px}
+#citation-rationale-prompt{scroll-margin-block:12px}
+#jump-to-loop-check:focus-visible{scroll-margin-block:12px}
 button[aria-pressed=true]{background:#cde9d7;border-color:#246342}
 .status{background:#edf2ed;border-radius:.4rem;padding:.55rem;margin:.45rem 0;line-height:1.45;overflow-wrap:anywhere}
 .grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.4rem;padding:.5rem;background:#d7d2bd;border-radius:.6rem;max-width:520px}
@@ -139,6 +142,7 @@ small{color:#50655e}
 <p id="e10-linked-notes">No linked E10 field notes. The model is not testimony.</p></section>
 </section>
 <div id="e11-work" hidden>
+<p id="e11-reload-note" class="status" role="note"><span lang="en">E11 progress is not saved. Refreshing restarts E11; your E10 clues stay.</span><br><span lang="zh-Hant">E11 進度不會儲存。重新整理會重開 E11；E10 線索會保留。</span></p>
 <section class="panel"><h2>1. Milo tries a shared-space plan</h2>
 <p>Finn: "This looks easy!" Nia: "Who else needs the way?" Choose a tool, then a cell. The model is not measured terrain.</p>
 <div id="tools" class="controls" aria-label="Choose walking or paper placement tool"></div>
@@ -157,6 +161,8 @@ small{color:#50655e}
 <div id="compare-controls" class="controls"></div>
 <p id="comparison" class="status"></p>
 <div id="citation-controls" class="controls"></div><p id="citation" class="status"></p>
+<p id="citation-rationale-prompt" class="status" data-line="S01E11-UI-001" hidden>How did your clue help us change the plan? You can say, “We changed it because…”</p>
+<button id="jump-to-loop-check" type="button" hidden><span lang="en">Jump to the closing check</span><span aria-hidden="true"> · </span><span lang="zh-Hant">跳到收尾檢查</span></button>
 </section></div>
 <section id="world-atlas-source-panel" class="panel" hidden aria-label="Replay-verified E11 PAPER source notebook">
 <h2>Milo's PAPER source notebook · what is still missing?</h2>
@@ -351,6 +357,6 @@ small{color:#50655e}
 <p id="chronicle" class="status" aria-live="polite"></p><p id="hook" class="status" hidden></p>
 <div class="controls"><button id="undo-paper" type="button" disabled>Undo last model action</button><button id="restart" type="button">Restart fictional lab</button></div>
 <p><small>Undo reverses one main PAPER action (including saved trial, comparison, map check or model review) by replaying earlier child actions. Linked and local side rehearsals are withdrawn. No real-world change or official Chronicle.</small></p>
-<p><small>Touch or Tab + Enter/Space; no drag-only requirement, timer, penalty, audio, child account, telemetry or persistent storage. Reload starts fresh.</small></p>
+<p><small>Touch or Tab + Enter/Space; no drag-only requirement, timer, penalty, audio, child account or telemetry.</small></p>
 </section>
 </div></main><script type="module" src="./main.mjs"></script></body></html>

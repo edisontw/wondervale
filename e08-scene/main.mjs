@@ -19,6 +19,12 @@ let linkedE09=memoryHill?.e09||hillIncoming?.e09||null;
 let selectedHillQuestion=null; // UI focus only; never a replay/approval flag.
 let approach={layout:'first',view:'first',pins:[]},shadow=freshShadow();
 const linkedE04=lantern?.e04||null,linkedE05=lantern?.e05||null;
+function replaceRestartEntry(){
+ let fragment=linkedE04&&linkedE05&&linkedE06&&linkedE07?
+  encodeMemoryLantern(linkedE04,linkedE05,linkedE06,linkedE07,state)||'':'';
+ if(!fragment&&linkedE07)fragment=encodeStepsTransfer(linkedE07,state,linkedE06)||'';
+ history.replaceState(null,'',location.pathname+location.search+fragment);
+}
 const $=id=>document.getElementById(id);
 const a=(type,key,value)=>({scene:'story',action:key?{type,[key]:value}:{type}});
 const n=type=>({scene:'nav',type});
@@ -48,16 +54,48 @@ const rows=[
 const groups={'walk-controls':rows.slice(0,4),'inspect-controls':rows.slice(4,9),
  'lamp-controls':rows.slice(9,11),'observe-controls':rows.slice(11,14),
  'trace-controls':rows.slice(14,17),'nav-controls':rows.slice(17)};
+function focusNextWalkAnchor(fromAnchor){
+ const anchors=[...document.querySelectorAll('button[data-anchor]')];
+ const index=anchors.findIndex(button=>button.dataset.anchor===fromAnchor);
+ const ordered=index<0?anchors:[...anchors.slice(index+1),...anchors.slice(0,index+1)];
+ ordered.find(button=>!button.disabled)?.focus();
+}
 for(const [host,items] of Object.entries(groups))for(const [key,label,action] of items){
  const b=document.createElement('button');b.type='button';b.dataset.key=key;b.textContent=label;
- b.addEventListener('click',()=>{if(key==='undo'){const previous=rewind(state);if(previous){state=previous;linkedE09=null;selectedHillQuestion=null;approach={layout:'first',view:'first',pins:[]};shadow=freshShadow();}render();return;}if(action.scene==='nav'&&action.type==='restart'){linkedE09=null;selectedHillQuestion=null;approach={layout:'first',view:'first',pins:[]};shadow=freshShadow();}state=dispatch(state,action);render();});$(host).append(b);
+ b.addEventListener('click',event=>{
+  const continueKeyboardWalk=event.detail===0&&action?.scene==='story'&&action.action?.type==='walk';
+  const fromAnchor=action?.action?.anchor;
+  if(key==='undo'){
+   const previous=rewind(state);
+   if(previous){state=previous;linkedE09=null;selectedHillQuestion=null;approach={layout:'first',view:'first',pins:[]};shadow=freshShadow();}
+   render();return;
+  }
+  if(key==='restart'&&window.parent!==window&&
+     !window.confirm('Restart E08? This clears E08 and any later PAPER work (E09–E11). Earlier scenes stay.'))return;
+  const restarted=action.scene==='nav'&&action.type==='restart';
+  if(restarted){linkedE09=null;selectedHillQuestion=null;approach={layout:'first',view:'first',pins:[]};shadow=freshShadow();}
+  state=dispatch(state,action);
+  if(restarted)replaceRestartEntry();
+  render();
+  if(continueKeyboardWalk)focusNextWalkAnchor(fromAnchor);
+  if(key==='lamp-a'&&event.detail>0&&!$('one-lamp-recovery').hidden)
+   $('one-lamp-recovery').scrollIntoView({block:'start',behavior:'instant'});
+  if(restarted&&window.parent!==window)
+   window.parent.postMessage({type:'wondervale-alpha-e08-restart'},location.origin);
+ });$(host).append(b);
 }
+const walkLanding=document.querySelector('[data-key="walk-landing"]');
+const walkLandingHome=document.createComment('walk-landing home position');
+walkLanding.before(walkLandingHome);
 // The visible viewpoint targets share the existing strict story action; no teleport or parallel state.
 for(const button of document.querySelectorAll('button[data-anchor]')){
- button.addEventListener('click',()=>{
-  const action=a('walk','anchor',button.dataset.anchor);
+ button.addEventListener('click',event=>{
+  const fromAnchor=button.dataset.anchor;
+  const continueKeyboardWalk=event.detail===0;
+  const action=a('walk','anchor',fromAnchor);
   if(!can(state,action))return;
   state=dispatch(state,action);render();
+  if(continueKeyboardWalk)focusNextWalkAnchor(fromAnchor);
  });
 }
 for(const button of document.querySelectorAll('[data-approach]')){
@@ -323,6 +361,19 @@ function render(){
   el.disabled=!reachable;
   if(here)el.setAttribute('aria-current','location');else el.removeAttribute('aria-current');
   el.querySelector('small').textContent=here?'Milo is here':reachable?'Walk here':'Not the next step';
+ }
+ const compactOneLamp=matchMedia('(max-width:700px) and (max-height:568px)').matches&&
+  s.milo==='base'&&s.lights['lower-a']&&!s.lights['lower-b']&&
+  can(state,a('walk','anchor','lower-landing'));
+ const recovery=$('one-lamp-recovery');
+ if(compactOneLamp){
+  recovery.hidden=false;
+  recovery.append($('lamp-state'),$('live-view-note'),walkLanding);
+ }else{
+  $('lamp-state-home').append($('lamp-state'));
+  $('viewfinder-note-home').append($('live-view-note'));
+  walkLandingHome.after(walkLanding);
+  recovery.hidden=true;
  }
 }
 render();

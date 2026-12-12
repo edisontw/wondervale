@@ -9,7 +9,9 @@ import * as E08 from '../e08-scene/scene-model.mjs';
 import * as E09 from '../e09-scene/scene-model.mjs';
 import {encodeMemoryHill,decodeMemoryHill} from '../authoring-labs/e04-e09-scene-transfer.mjs';
 import * as E10 from '../authoring-labs/unnamed-story-model.mjs';
-import {encodeMemoryCourtyard,decodeMemoryCourtyard} from '../authoring-labs/e04-e10-scene-transfer.mjs';
+import * as RuntimeMemoryCourtyard from '../e10-scene/e04-e10-scene-transfer.mjs';
+import * as AuthoringMemoryCourtyard from '../authoring-labs/e04-e10-scene-transfer.mjs';
+const {encodeMemoryCourtyard,decodeMemoryCourtyard}=RuntimeMemoryCourtyard;
 import {encodeMemoryLantern,decodeMemoryLantern} from '../authoring-labs/e04-e08-scene-transfer.mjs';
 import {encodeMemoryGardenShortcut as encode,decodeMemoryGardenShortcut as decode}
  from '../authoring-labs/e04-e07-scene-transfer.mjs';
@@ -33,6 +35,11 @@ function memories(){
  ])s=step(E04,s,action);
  return s;
 }
+test('shared E04/E10 transfer is canonical and authoring path preserves its API',()=>{
+ assert.deepEqual(Object.keys(AuthoringMemoryCourtyard).sort(),Object.keys(RuntimeMemoryCourtyard).sort());
+ for(const name of Object.keys(RuntimeMemoryCourtyard))
+  assert.equal(AuthoringMemoryCourtyard[name],RuntimeMemoryCourtyard[name],name);
+});
 function station(){
  let s=E05.fresh();
  for(const action of [

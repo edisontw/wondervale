@@ -1,5 +1,5 @@
 // Strict E10-earned PAPER gate for E11 visitor-turn rehearsal. No Canon transfer.
-import {replay as replayE10} from '../authoring-labs/unnamed-story-model.mjs';
+import {replay as replayE10} from '../e10-scene/unnamed-story-model.mjs';
 import {paperE10NeedsRevisit} from './e10-needs-revisit.mjs';
 import {replayTurns,dispatchTurns} from './visitor-turns.mjs';
 export function replayEarnedVisitorTurns(e10Events,turnEvents=[]){

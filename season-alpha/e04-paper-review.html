@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Wondervale · E04 PAPER memory review</title>
+  <style>
+    :root{font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;color:#243b34;background:#f3f1e8}
+    *{box-sizing:border-box}body{margin:0}main{width:min(100%,760px);margin:auto;padding:1rem}
+    header,section,.memory{background:#fff;border:1px solid #bccbc1;border-radius:.6rem;padding:.85rem;margin:.65rem 0}
+    header{background:#294b43;color:#fff}h1{font-size:1.35rem;margin:.1rem 0}h2{font-size:1.05rem;margin:.15rem 0 .45rem}
+    .notice{background:#fff0cb;border-left:5px solid #956315;padding:.7rem;line-height:1.5}
+    .memories{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.6rem}
+    .memory{margin:0;min-width:0}blockquote{margin:.25rem 0;overflow-wrap:anywhere}
+    .paper{background:#eaf1e9;border:1px dashed #93a99a;border-radius:.45rem;padding:.65rem;overflow-wrap:anywhere}
+    a{display:inline-block;min-height:44px;padding:.55rem .8rem;border:2px solid #537969;border-radius:.4rem;background:#f8fbf6;color:#204337;font-weight:650}
+    a:focus-visible{outline:3px solid #b47718;outline-offset:2px}[hidden]{display:none!important}
+    @media(max-width:560px){main{padding:.65rem}.memories{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>E04 · Read the two memories again</h1>
+      <p>Alpha PAPER review · read-only</p>
+    </header>
+    <p id="blocked" class="notice" role="status" aria-live="polite">Checking for the E05 PAPER return…</p>
+    <p id="blocked-return" hidden><a href="../e05-scene/">Return to E05 PAPER</a></p>
+    <section id="review" hidden aria-label="Replay-checked E04 PAPER memory review">
+      <p id="verified-context" class="paper" role="status"></p>
+      <div class="memories">
+        <article class="memory" aria-labelledby="station-heading">
+          <h2 id="station-heading"></h2>
+          <blockquote id="station-memory"></blockquote>
+          <small id="station-source"></small>
+        </article>
+        <article class="memory" aria-labelledby="garden-heading">
+          <h2 id="garden-heading"></h2>
+          <blockquote id="garden-memory"></blockquote>
+          <small id="garden-source"></small>
+        </article>
+      </div>
+      <section aria-labelledby="timeline-heading">
+        <h2 id="timeline-heading">E04 PAPER chronology</h2>
+        <p id="e04-summary" class="paper"></p>
+        <p id="photo-state" class="paper"></p>
+      </section>
+      <a id="e05-independent" hidden>Return to E05 PAPER</a>
+      <section aria-labelledby="e05-heading">
+        <h2 id="e05-heading">E05 PAPER context carried back</h2>
+        <p id="e05-paper" class="paper"></p>
+        <p id="boundary" class="notice"></p>
+      </section>
+    </section>
+  </main>
+  <script type="module">
+    import * as E04 from '../engine/arc1-memory-station-handoff-model.mjs';
+    import * as E05 from '../e05-scene/scene-model.mjs';
+    import * as E06 from '../e06-scene/scene-model.mjs';
+    import {E04_ALPHA_PACK} from './e04-script-model.mjs';
+    import {E04_KEY} from '../engine/s01e04-handoff.mjs';
+    import {replayChronology,chronicleProjection} from '../engine/s01e04-chronology.mjs';
+    import {MEMORIES} from '../engine/arc1-memory-station-handoff-model.mjs';
+    import {validateE04AlphaHandoff} from './e04-e05-handoff.mjs';
+    import {decodeMemoryLantern} from '../authoring-labs/e04-e08-scene-transfer.mjs';
+    import {decodeMemoryGardenShortcut} from '../authoring-labs/e04-e07-scene-transfer.mjs';
+    import {decodeMemoryStationGardenTransfer} from '../authoring-labs/e04-e06-scene-transfer.mjs';
+
+    const $=id=>document.getElementById(id);
+    const referrer=(()=>{try{return new URL(document.referrer)}catch{return null}})();
+    const e05Directory=new URL('../e05-scene/',location.href);
+    const fromE05=!!referrer&&referrer.origin===location.origin&&
+      (referrer.pathname===e05Directory.pathname||
+       referrer.pathname===new URL('index.html',e05Directory).pathname);
+    const incoming=decodeMemoryLantern(location.hash)||
+      decodeMemoryGardenShortcut(location.hash)||
+      decodeMemoryStationGardenTransfer(location.hash);
+    const alphaHandoff=fromE05&&validateE04AlphaHandoff(location.hash,localStorage);
+    const alphaState=alphaHandoff&&replayChronology(alphaHandoff.record.history,E04_ALPHA_PACK,'draft_preview');
+    const alphaChronicle=alphaState&&chronicleProjection(alphaState,E04_ALPHA_PACK);
+    const alphaE04=alphaChronicle?.complete?{
+      stage:'e04',paperReady:true,
+      timeline:{finishedPaper:true,slots:{station:'unknown',garden:'unknown'}},
+      sourceDates:alphaChronicle.uncertain.includes('undated-way-photo')?'UNKNOWN':null,
+      e04CanonicalComplete:false,canonicalEvents:alphaChronicle.canonicalEvents,
+      unlocks:[],rights:[],
+      memoryCards:Object.fromEntries(Object.entries(MEMORIES).map(([key,memory])=>[key,{
+        speaker:memory.speaker,sourceId:memory.sourceId,
+        text:alphaState.memoryViewed.includes(key)?memory.text:null
+      }])),
+      paperNote:'PAPER ONLY: both E03 memories are sincere and undated. Relative order UNKNOWN. Try a removable station model; do not claim a real route or unlock.'
+    }:null;
+    const alphaE05=alphaHandoff&&E05.view(E05.fresh());
+    const alphaE06=alphaHandoff&&E06.view(E06.fresh());
+    const e04=incoming?E04.view(incoming.e04):alphaE04;
+    const e05=incoming?E05.view(incoming.e05):alphaE05;
+    const e06=incoming?E06.view(incoming.e06):alphaE06;
+    const emptyBoundary=view=>!!view&&
+      Array.isArray(view.canonicalEvents)&&view.canonicalEvents.length===0&&
+      Array.isArray(view.unlocks)&&view.unlocks.length===0&&
+      Array.isArray(view.rights)&&view.rights.length===0;
+    const validState=e04?.stage==='e04'&&e04.paperReady===true&&
+      e04.timeline?.finishedPaper===true&&e04.timeline.slots?.station==='unknown'&&
+      e04.timeline.slots?.garden==='unknown'&&e04.sourceDates==='UNKNOWN'&&
+      e04.e04CanonicalComplete===false&&e05?.e06Unlocked===false&&
+      e05.e04CanonicalComplete===false&&e05.productionEntryReady===false&&
+      e06?.productionEntryReady===false&&e06.e07Unlocked===false&&
+      emptyBoundary(e04)&&emptyBoundary(e05)&&emptyBoundary(e06)&&
+      ['station','garden'].every(key=>typeof e04.memoryCards?.[key]?.text==='string');
+    const validTransfer=fromE05&&!!incoming&&validState;
+    const validAlpha=fromE05&&alphaHandoff?.mode==='noncanonical_alpha_paper'&&
+      alphaHandoff.chronicle?.complete===true&&alphaHandoff.chronicle.canonicalEvents?.length===0&&
+      alphaChronicle?.complete===true&&alphaChronicle.canonicalEvents?.length===0&&
+      localStorage.getItem(E04_KEY)===null&&validState;
+    const valid=validTransfer||validAlpha;
+
+    if(!valid){
+      $('blocked').textContent='No replay-verified E05 PAPER return is available. The E04 memories are not shown as completed.';
+      $('blocked').hidden=false;
+      $('blocked-return').hidden=false;
+    }else{
+      $('blocked').hidden=true;
+      $('blocked-return').hidden=true;
+      $('review').hidden=false;
+      $('verified-context').textContent='E05 replayed this E04 PAPER handoff. This read-only view adds no completion.';
+      for(const key of ['station','garden']){
+        const memory=e04.memoryCards[key];
+        $(key+'-heading').textContent=memory.speaker;
+        $(key+'-memory').textContent=memory.text;
+        $(key+'-source').textContent=memory.sourceId;
+      }
+      $('e04-summary').textContent=e04.paperNote;
+      const photo=E04_ALPHA_PACK.cards.find(card=>card.kind==='photo');
+      $('photo-state').textContent=(photo?.label||'Photo')+' · date '+e04.sourceDates;
+      $('e05-paper').textContent=e05.paperChronicle||e05.stageText||'E05 PAPER remains in progress.';
+      $('boundary').textContent='E04 canonical completion: false · E05 production unlock: false · E05/E06 Canon events and unlocks: 0';
+      const back=$('e05-independent');
+      back.href='../e05-scene/'+location.hash;
+      back.hidden=false;
+    }
+  </script>
+</body>
+</html>

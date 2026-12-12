@@ -36,6 +36,8 @@ try{
    await hit('compare-symbol');
    await walkTo('stone_edge');await hit('inspect','surface');
    assert.equal(await page.locator('#story-reaction').getAttribute('data-beat'),'first-trace');
+   assert.equal(await page.locator('#story-reaction-speaker').innerText(),'Nia');
+   assert.match(await page.locator('#story-reaction-line').innerText(),/I see a trace/);
    await hit('suggest','surface:passing');
    await hit('revise','surface:passing:resting');
    assert.match(await page.locator('#maybe').innerText(),/resting \(MAYBE\)/);
@@ -44,12 +46,15 @@ try{
    assert.equal(await page.locator('#live-needs-board [data-slot="shared"][data-occupied="true"]').count(),1);
    await walkTo('meeting_edge');await hit('hear','activity');
    assert.equal(await page.locator('#story-reaction').getAttribute('data-beat'),'two-voices');
+   assert.equal(await page.locator('#story-reaction-speaker').innerText(),'Finn');
+   assert.match(await page.locator('#story-reaction-line').innerText(),/We need room for both/);
    await hit('place','activity:shared');
    assert.equal(await page.locator('#live-needs-board [data-conflict="true"]').count(),1);
    assert.match(await page.locator('#parent-needs').innerText(),/Whose need/);
    assert.equal(await b('review-tradeoff').isDisabled(),true);
    await hit('test-one-slot');
    assert.equal(await page.locator('#story-reaction').getAttribute('data-beat'),'one-slot-trial');
+   assert.match(await page.locator('#story-reaction-line').innerText(),/I planned for one/);
    assert.match(await page.locator('#feedback').innerText(),/one shared spot/i);
    await hit('place','quiet:left');await hit('place','activity:right');
    assert.equal(await page.locator('#live-needs-board [data-conflict="true"]').count(),0);
@@ -136,9 +141,22 @@ try{
   await page.locator('button[data-anchor="notice_wall"]').focus();await page.keyboard.press('Enter');
   assert.equal(await page.locator('button[data-anchor="notice_wall"]').getAttribute('aria-current'),'location');
   assert.equal(await page.locator('button[data-anchor="quiet_corner"]').isDisabled(),true);
-  await page.locator('button[data-anchor="entry"]').focus();await page.keyboard.press('Enter');
+  assert.equal(await page.evaluate(()=>document.activeElement.matches('button[data-anchor]:not(:disabled)')),true,
+   'keyboard direct walking focuses a reachable anchor after the current one becomes disabled');
+  const nextAnchor=await page.evaluate(()=>document.activeElement.dataset.anchor);
+  await page.keyboard.press('Enter');
+  assert.equal(await page.locator('button[data-anchor="'+nextAnchor+'"]').getAttribute('aria-current'),'location',
+   'the next keyboard walk reaches the focused safe anchor');
+  await page.locator('#restart').click();
+  await key('start',null,'Enter');
   await key('walk','stone_edge','Enter');
   assert.match(await page.locator('#stage').innerText(),/stone edge/);
+  assert.equal(await page.evaluate(()=>document.activeElement.matches('button[data-action="walk"]:not(:disabled)')),true,
+   'named keyboard walking keeps the next reachable story action focused');
+  const nextWalk=await page.evaluate(()=>document.activeElement.dataset.value);
+  await page.keyboard.press('Enter');
+  assert.match(await page.locator('#stage').innerText(),new RegExp(nextWalk.replaceAll('_',' ')),
+   'the next named keyboard walk advances Milo and updates the story response');
  }finally{await ctx.close();}
  console.log('E10 independent scene Chromium PASS: four viewports, keyboard, read-only E09 callback, restart, no storage');
 }finally{await browser.close();}

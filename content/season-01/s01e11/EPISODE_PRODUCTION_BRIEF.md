@@ -43,6 +43,8 @@ The story rewards careful iteration, not any one character's default instinct. T
 
 **EFL communicative functions:** `We could…`, `This way is for…`, `It blocks…`, `Both need…`, `Let's test.`, `We changed it because…`, `The old way was… / Now we…`. Use icon + short text and optional read-aloud, never a language test. A child can reason with spatial pieces and picture cues without typing or fluent reading.
 
+**Narrow owner-approved PAPER cue (2026-12-10; not approval of the full E11 script or Gate 1):** After the child selects an earlier clue in `e11.compare`, optionally show `[S01E11-UI-001]` “How did your clue help us change the plan? You can say, ‘We changed it because…’” This cue asks for the child's own link between evidence and plan; it is not answered or scored for them. Keep the existing missing-evidence question at the finale.
+
 **Parent cue (optional, after first failed trial):** “Who could use this path? Who might find it hard?” **Final reflection (optional):** “Which earlier discovery changed your plan?” Parents do not position pieces, choose a winner or tell the child the route. Child-alone prompts must remain available.
 
 **Misconceptions to surface gently:** the shortest line is best; a compromise means nobody benefits; a historic route should be restored exactly; a good final design never needs revision. Failure reveals a specific collision or unmet need and offers immediate retry, not points or punishment.

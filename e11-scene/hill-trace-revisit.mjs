@@ -1,6 +1,6 @@
 // Strict E09 -> E10 child-checked PAPER question/trace, revisited in E11.
 // No historical claim, real-world check, rights, identity or canonical event.
-import {view as viewE10} from '../authoring-labs/unnamed-story-model.mjs';
+import {view as viewE10} from '../e10-scene/unnamed-story-model.mjs';
 import {questionSource,restoreTrial,viewTrial} from '../e10-scene/hill-question.mjs';
 
 export const PAPER_FUTURE_STOPS=Object.freeze([

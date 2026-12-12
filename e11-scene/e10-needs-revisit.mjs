@@ -1,6 +1,6 @@
 // E10 -> E11 child-earned PAPER needs atlas. Never a historical or real-site plan.
 // Only strict E10 replay-verified completion may supply the two tested boards.
-import {view as viewE10} from '../authoring-labs/unnamed-story-model.mjs';
+import {view as viewE10} from '../e10-scene/unnamed-story-model.mjs';
 
 const SLOTS=Object.freeze(['left','shared','right']);
 export function paperE10NeedsRevisit(e10){

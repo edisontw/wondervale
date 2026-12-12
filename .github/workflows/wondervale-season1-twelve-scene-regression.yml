@@ -6,6 +6,7 @@ on:
       - 'tests/season1-e05-e06-scene-transfer*'
       - 'authoring-labs/e05-e06-scene-transfer.mjs'
       - 'tests/season1-twelve-scene-acceptance.test.mjs'
+      - 'tests/season1-e06-revisit-comparison.test.mjs'
       - 'tests/season1-e11-evidence-sort*'
       - 'tests/season1-e11-visitor-turns*'
       - 'tests/season1-e11-shared-path*'
@@ -44,6 +45,7 @@ on:
       - 'tests/season1-e05-e06-scene-transfer*'
       - 'authoring-labs/e05-e06-scene-transfer.mjs'
       - 'tests/season1-twelve-scene-acceptance.test.mjs'
+      - 'tests/season1-e06-revisit-comparison.test.mjs'
       - 'tests/season1-e11-shared-path*'
       - 'tests/season1-e11-shared-use-followthrough.test.mjs'
       - 'tests/season1-e11-paper-evidence-revision*'
@@ -163,6 +165,7 @@ jobs:
             tests/season1-e05-scene-shell.test.mjs \
             tests/season1-e05-e06-scene-transfer.test.mjs \
             tests/season1-e06-scene-shell.test.mjs \
+            tests/season1-e06-revisit-comparison.test.mjs \
             tests/season1-e07-scene-shell.test.mjs \
             tests/season1-e08-scene-shell.test.mjs \
             tests/season1-e07-e08-scene-transfer.test.mjs \

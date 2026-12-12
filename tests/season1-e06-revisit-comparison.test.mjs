@@ -11,7 +11,7 @@ assert.equal(view(dispatch(fresh(),compare)).revisitCompared,false);
 
 const g=(type,value)=>({scene:'garden',action:value===undefined?{type}:{type,value}});
 const n=type=>({scene:'nav',type});
-const c=(type,value)=>value===undefined?{scene:'care',type}:{scene:'care',type,value});
+const c=(type,value)=>value===undefined?{scene:'care',type}:{scene:'care',type,value};
 const take=(s,a)=>{assert.equal(can(s,a),true,JSON.stringify(a));return dispatch(s,a);};
 let s=fresh();
 for(const a of [g('start'),g('inspect','present-bed'),g('walk','slope'),g('inspect','slope'),

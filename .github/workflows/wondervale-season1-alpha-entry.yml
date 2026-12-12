@@ -5,11 +5,18 @@ on:
       - 'season-alpha/**'
       - 'scripts/serve_season1_alpha.mjs'
       - 'tests/season1-alpha-entry-browser.mjs'
+      - 'tests/season1-alpha-e01-speech-fallback-browser.mjs'
       - 'tests/season1-alpha-continuous-browser.mjs'
+      - 'tests/season1-alpha-e05-restart-reentry-browser.mjs'
+      - 'tests/season1-alpha-e09-e10-touch-browser.mjs'
+      - 'tests/season1-alpha-e09-e10-keyboard-browser.mjs'
       - 'tests/season1-alpha-canonical-start-browser.mjs'
+      - 'e05-scene/main.mjs'
+      - 'e05-scene/index.html'
       - 'e04/authoring-ui.mjs'
       - 'e04/authoring-ui.css'
       - 'e10-scene/index.html'
+      - 'e09-scene/index.html'
       - 'package.json'
       - '.github/workflows/wondervale-season1-alpha-entry.yml'
   push:
@@ -18,11 +25,18 @@ on:
       - 'season-alpha/**'
       - 'scripts/serve_season1_alpha.mjs'
       - 'tests/season1-alpha-entry-browser.mjs'
+      - 'tests/season1-alpha-e01-speech-fallback-browser.mjs'
       - 'tests/season1-alpha-continuous-browser.mjs'
+      - 'tests/season1-alpha-e05-restart-reentry-browser.mjs'
+      - 'tests/season1-alpha-e09-e10-touch-browser.mjs'
+      - 'tests/season1-alpha-e09-e10-keyboard-browser.mjs'
       - 'tests/season1-alpha-canonical-start-browser.mjs'
+      - 'e05-scene/main.mjs'
+      - 'e05-scene/index.html'
       - 'e04/authoring-ui.mjs'
       - 'e04/authoring-ui.css'
       - 'e10-scene/index.html'
+      - 'e09-scene/index.html'
       - 'package.json'
       - '.github/workflows/wondervale-season1-alpha-entry.yml'
   workflow_dispatch:
@@ -63,5 +77,9 @@ jobs:
           done
           if [ "$ready" -ne 1 ]; then cat /tmp/wondervale-alpha-other-origin.log /tmp/wondervale-alpha-server.log >&2; exit 1; fi
           node tests/season1-alpha-entry-browser.mjs
+          node tests/season1-alpha-e01-speech-fallback-browser.mjs
           node tests/season1-alpha-canonical-start-browser.mjs
           node tests/season1-alpha-continuous-browser.mjs
+          node tests/season1-alpha-e05-restart-reentry-browser.mjs
+          node tests/season1-alpha-e09-e10-touch-browser.mjs
+          node tests/season1-alpha-e09-e10-keyboard-browser.mjs

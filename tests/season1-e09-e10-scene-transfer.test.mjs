@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import * as E08 from '../e08-scene/scene-model.mjs';
 import * as E09 from '../e09-scene/scene-model.mjs';
 import * as E10 from '../authoring-labs/unnamed-story-model.mjs';
-import {encodeUnnamedTransfer,decodeUnnamedTransfer} from '../authoring-labs/e09-e10-scene-transfer.mjs';
+import * as RuntimeTransfer from '../e10-scene/e09-e10-scene-transfer.mjs';
+import * as AuthoringTransfer from '../authoring-labs/e09-e10-scene-transfer.mjs';
+const {encodeUnnamedTransfer,decodeUnnamedTransfer}=RuntimeTransfer;
 const a=(type,key,value)=>({scene:'story',action:key?{type,[key]:value}:{type}});
 const act=(s,type,extra={})=>E10.dispatch(s,{type,...extra});
 function steps(){
@@ -44,6 +46,10 @@ function courtyard(){
  ]){assert.equal(E10.can(s,{type,...extra}),true,type);s=act(s,type,extra)}
  return s;
 }
+test('shared E09/E10 transfer is canonical and authoring path preserves its API',()=>{
+ assert.deepEqual(Object.keys(AuthoringTransfer).sort(),Object.keys(RuntimeTransfer).sort());
+ for(const name of Object.keys(RuntimeTransfer))assert.equal(AuthoringTransfer[name],RuntimeTransfer[name],name);
+});
 test('earned E08 + CLOSED E09 leads to independent E10 PAPER scene and back without unlock',()=>{
  const e08=steps(),e09=hill(),e10=courtyard();
  const fragment=encodeUnnamedTransfer(e08,e09,e10);

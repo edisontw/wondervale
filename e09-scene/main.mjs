@@ -25,6 +25,13 @@ let state=incoming?.e09||fresh();
 const linkedE08=incoming?.e08||null,linkedE07=incoming?.e07||null,linkedE06=incoming?.e06||null;
 const linkedE04=incoming?.e04||null,linkedE05=incoming?.e05||null;
 let linkedE10=incoming?.e10||null;
+function replaceRestartEntry(){
+ let fragment=linkedE04&&linkedE05&&linkedE06&&linkedE07&&linkedE08?
+  encodeMemoryHill(linkedE04,linkedE05,linkedE06,linkedE07,linkedE08,state)||'':'';
+ if(!fragment&&linkedE08)
+  fragment=encodeHillTransfer(linkedE08,state,linkedE07,linkedE06)||'';
+ history.replaceState(null,'',location.pathname+location.search+fragment);
+}
 const linkedLampWorld=lanternWorld(linkedE08);
 let lampLayer='now';
 let fieldPlan={question:'access',anchor:null,feedback:''};
@@ -42,13 +49,34 @@ actor.className='milo';actor.textContent='Milo';actor.setAttribute('aria-hidden'
 const adjacent=(a,b)=>SAFE_EDGES.some(e=>(e.a===a&&e.b===b)||(e.b===a&&e.a===b));
 const required=['boundary_sign','disturbed_ground','runoff_marks','distant_symbol'];
 function act(action){state=dispatch(state,wrap(action));render();}
-function navigate(type){state=dispatch(state,nav(type));if(type==='restart'){linkedE10=null;fieldPlan={question:'access',anchor:null,feedback:''};selectedGround='disturbed_ground';selectedSightline='light';}render();}
+function focusNextSafeAnchor(fromAnchor){
+ const anchors=[...document.querySelectorAll('button.anchor[data-anchor]')];
+ const index=anchors.findIndex(button=>button.dataset.anchor===fromAnchor);
+ const ordered=index<0?anchors:[...anchors.slice(index+1),...anchors.slice(0,index+1)];
+ ordered.find(button=>!button.disabled)?.focus();
+}
+function navigate(type){
+ if(type==='restart'&&window.parent!==window&&
+    !window.confirm('Restart E09? This clears E09 and any later PAPER work (E10–E11). Earlier scenes stay.'))return;
+ state=dispatch(state,nav(type));
+ if(type==='restart'){
+  linkedE10=null;fieldPlan={question:'access',anchor:null,feedback:''};
+  selectedGround='disturbed_ground';selectedSightline='light';
+  replaceRestartEntry();
+ }
+ render();
+ if(type==='restart'&&window.parent!==window)
+  window.parent.postMessage({type:'wondervale-alpha-e09-restart'},location.origin);
+}
 function button(host,label,action,disabled=false,pressed=false){
   const b=document.createElement('button');b.type='button';b.textContent=label;
   b.disabled=disabled||!can(state,wrap(action));
   b.dataset.key=action.type+(action.to?'-'+action.to:action.clueId?'-'+action.clueId:action.edgeId?'-'+action.edgeId:action.hypothesisId?'-'+action.hypothesisId:'');
   if(pressed)b.setAttribute('aria-pressed','true');
-  b.addEventListener('click',()=>act(action));host.append(b);return b;
+  b.addEventListener('click',event=>{
+   act(action);
+   if(event.detail===0&&action.type==='walk')focusNextSafeAnchor(action.to);
+  });host.append(b);return b;
 }
 function edgeLine(host,a,b,classes,gapLabel=null){
   const w=host.clientWidth,h=host.clientHeight;
@@ -90,10 +118,14 @@ function world(){const s=story(),v=view(state);
   for(const id of NODES){
     const b=document.createElement('button');b.type='button';
     b.className='anchor'+(s.position===id?' active':'');
+    b.dataset.anchor=id;
     b.textContent=names[id];b.setAttribute('aria-label','Walk Milo to '+names[id]);
     b.disabled=!can(state,wrap({type:'walk',to:id}));
     b.style.left=coords[id][0]+'%';b.style.top=coords[id][1]+'%';
-    b.addEventListener('click',()=>act({type:'walk',to:id}));host.append(b);
+    b.addEventListener('click',event=>{
+      act({type:'walk',to:id});
+      if(event.detail===0)focusNextSafeAnchor(id);
+    });host.append(b);
   }
   const mark=fieldPlan.anchor&&placeQuestion(linkedE07,linkedE08,state,fieldPlan.question,fieldPlan.anchor);
   if(mark?.ok){

@@ -97,6 +97,13 @@ try{
    await page.locator('#restart').click();
    assert.equal(await page.locator('#revisit').isVisible(),false);
    assert.equal(await page.locator('#return-models').isVisible(),true,'E11 restart keeps the verified E10 model');
+   const resetPacket=await page.evaluate(()=>JSON.parse(decodeURIComponent(location.hash.slice('#paper-loop='.length))));
+   assert.equal(resetPacket.e11.length,0,'E11 reset removes its stale FIRST/NOW history from the entry URL');
+   assert.ok(resetPacket.e10.length>0,'E11 reset retains the replay-verified E10 model');
+   await page.reload();
+   await page.waitForFunction(()=>document.querySelector('#e10-linked-context')?.textContent?.includes('observed 2 fictional traces'));
+   assert.equal(await page.locator('#revisit').isVisible(),false,'E11 FIRST/NOW comparison stays reset after Reload');
+   assert.equal(await page.locator('#return-models').isVisible(),true,'Reload preserves only the earned E10 context');
    await page.locator('#e10-return').click();
    await page.waitForFunction(()=>document.querySelector('#stage')?.textContent?.includes('finished'));
    assert.match(await page.locator('#stage').innerText(),/finished/);
@@ -107,9 +114,21 @@ try{
    await page.waitForFunction(()=>document.querySelector('#e10-use-world')?.hasAttribute('hidden')===false);
    assert.equal(await page.locator('#e10-use-world').getAttribute('hidden'),null,
     'E11 restart retains the earned E10 note even before its model opens');
-   await page.locator('#e10-return').click();
+   const returnedToFinalE10=page.waitForURL(url=>url.pathname.endsWith('/e10-scene/'));
+   await Promise.all([returnedToFinalE10,page.locator('#e10-return').click()]);
+   await page.waitForFunction(()=>document.querySelector('#stage')?.textContent?.includes('finished'));
+   assert.equal(await page.locator('#e11-paper').isVisible(),true,
+    'the reset check has returned to the earned E10 page before restarting it');
    await page.locator('#restart').click();
+   await page.waitForFunction(()=>location.hash===''&&
+    document.querySelector('#e11-paper')?.hidden===true&&
+    document.querySelector('#stage')?.textContent?.includes('opening'));
    assert.equal(await page.locator('#e11-paper').isVisible(),false,'E10 reset withdraws E11 link');
+   assert.equal(new URL(page.url()).hash,'','direct E10 reset clears the stale E11 loop packet');
+   await page.reload();
+   await page.waitForFunction(()=>document.querySelector('#stage')?.textContent?.includes('opening'));
+   assert.equal(await page.locator('#e11-paper').isVisible(),false,
+    'E11 remains withdrawn after E10 reset and reload');
    await page.goto(base+'/e11-scene/');
    await page.waitForFunction(()=>document.querySelector('#begin')?.hidden===false &&
     document.querySelector('#e10-linked-context')?.textContent?.includes('Direct E11 authoring'));

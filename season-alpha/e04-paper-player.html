@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>E04 · Everyone Remembers It Differently · Alpha PAPER</title>
+  <style>
+    :root{font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;color:#243b34;background:#f3f1e8}
+    *{box-sizing:border-box}body{margin:0}main{width:min(100%,760px);margin:auto;padding:.75rem}
+    header,section,article,.notice{background:#fff;border:1px solid #bccbc1;border-radius:.6rem;padding:.75rem;margin:.55rem 0}
+    header{background:#294b43;color:#fff}h1{font-size:1.3rem;line-height:1.25;margin:.1rem 0}
+    h2{font-size:1.05rem;margin:.1rem 0 .4rem}h3{font-size:.98rem;margin:.1rem 0}
+    p{margin:.4rem 0}.notice{background:#fff0cb;border-left:5px solid #956315;line-height:1.45}
+    .paper{background:#eaf1e9;border:1px dashed #93a99a;border-radius:.45rem;padding:.6rem;overflow-wrap:anywhere}
+    .memories,.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem}
+    article{min-width:0;margin:0}blockquote{margin:.35rem 0;overflow-wrap:anywhere}
+    small{overflow-wrap:anywhere}.kind{text-transform:capitalize;color:#4b6259}
+    .choices{display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.45rem}
+    button,a{font:inherit;min-height:44px;padding:.45rem .65rem;border:2px solid #537969;border-radius:.4rem;background:#f8fbf6;color:#204337;font-weight:650}
+    button{cursor:pointer}button[aria-pressed="true"]{background:#dce9db;box-shadow:inset 0 0 0 1px #537969}
+    button:disabled{color:#4b6259;background:#edf0eb;cursor:not-allowed}button:focus-visible,a:focus-visible{outline:3px solid #b47718;outline-offset:2px}
+    #explain,#chronicle,#finish{display:block;width:100%;margin:.35rem 0}
+    a{display:inline-flex;align-items:center;text-decoration:none}
+    [hidden]{display:none!important}
+    @media(max-width:560px){main{padding:.55rem}.memories,.cards{grid-template-columns:1fr}header,section{padding:.6rem}}
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <p>Season 1 Alpha · PAPER</p>
+      <h1>E04 · Everyone Remembers It Differently</h1>
+    </header>
+    <p class="notice"><strong>Alpha PAPER preview.</strong> The versioned papers are a fictional script model, not historical evidence.</p>
+    <section id="blocked" class="notice" role="status" aria-live="polite" hidden>
+      <h2>Episode 04 is not available yet</h2>
+      <p>Finish Riverside and Market Lane before opening this chapter.</p>
+    </section>
+    <section id="app" hidden aria-label="E04 PAPER chronology">
+      <p id="status" class="paper" role="status" aria-live="polite"></p>
+      <section aria-labelledby="memories-heading">
+        <h2 id="memories-heading">Two memories</h2>
+        <div id="memories" class="memories"></div>
+      </section>
+      <section aria-labelledby="cards-heading">
+        <h2 id="cards-heading">Source cards</h2>
+        <div id="cards" class="cards"></div>
+      </section>
+      <section aria-labelledby="clues-heading">
+        <h2 id="clues-heading">Check the clues</h2>
+        <div id="clues"></div>
+      </section>
+      <section aria-labelledby="decisions-heading">
+        <h2 id="decisions-heading">What do the sources suggest?</h2>
+        <p id="review-feedback" class="paper" role="status" aria-live="polite" hidden></p>
+        <button id="explain" type="button">Both memories may describe different times</button>
+        <button id="chronicle" type="button">Review draft Chronicle</button>
+        <section id="chronicle-panel" hidden aria-labelledby="chronicle-heading">
+          <h3 id="chronicle-heading" tabindex="-1">Our draft timeline</h3>
+          <p>Earlier and later show source order, not confirmed calendar dates.</p>
+          <ol id="chronicle-order"></ol>
+          <h3>Not sure yet:</h3>
+          <ul id="chronicle-uncertain"></ul>
+          <p>Market coordinator and Garden resident gave two memories. Neither memory has a verified date.</p>
+          <p>Different times could explain both memories. We do not need to call either person wrong.</p>
+        </section>
+        <button id="finish" type="button">Complete draft timeline</button>
+        <p id="completion" role="status" hidden>Draft timeline complete. This does not unlock production episodes.</p>
+        <p id="handoff-status" class="paper" role="status" hidden></p>
+        <a id="e05-handoff" href="../e05-scene/" hidden>Carry this question to the Station PAPER scene</a>
+      </section>
+      <p id="boundary" class="notice" hidden></p>
+    </section>
+  </main>
+  <script type="module" src="./e04-paper-player.mjs"></script>
+</body>
+</html>

@@ -152,6 +152,14 @@ try{
    assert.match(await page.locator('#survey-summary').innerText(),/Milo walked 4 model edges/);
    await page.locator('#restart').click();
    assert.match(await page.locator('#stage').innerText(),/E09 opening/);
+   assert.match(page.url(),/paper-memory-station-garden-shortcut-steps-hill=/,
+    'E09 restart keeps the validated E04–E08 context without E09 or E10 history');
+   await page.reload();
+   await page.waitForFunction(()=>document.querySelector('#stage')?.textContent.includes('E09 opening'));
+   assert.equal(await page.locator('#e08-return').isVisible(),true,
+    'E08 remains available after E09 restart and reload');
+   assert.equal(await page.locator('#e10-paper').isVisible(),false,
+    'E09 and downstream E10 history stays reset after reload');
    await page.locator('#e08-return').click();
    await page.waitForFunction(()=>document.querySelector('#stage')?.textContent.includes('E08 finished'));
    assert.match(await page.locator('#e09-callback').innerText(),/Finn: We kept 0 PAPER survey steps.*hill stays CLOSED/);
@@ -179,8 +187,18 @@ try{
    await e08('restart');
    assert.equal(await page.locator('#e09-transfer').isVisible(),false,
     'E08 restart withdraws the downstream E09 link');
+   assert.match(page.url(),/#paper-memory-station-garden-shortcut-steps=/,
+    'E08 restart keeps the validated E04–E07 and E06 garden context');
+   await page.reload();
+   await page.waitForFunction(()=>document.querySelector('#stage')?.textContent.includes('E08 opening'));
+   assert.equal(await page.locator('#e07-return').isVisible(),true);
+   assert.equal(await page.locator('#e09-transfer').isVisible(),false);
+   assert.match(await page.locator('#lamp-state').innerText(),/Lower A: OFF.*Lower B: OFF/);
+   assert.deepEqual(await page.evaluate(()=>Object.keys(localStorage)),['arc1-e06-sentinel']);
    await page.locator('#e07-return').click();
    await page.waitForFunction(()=>document.querySelector('#route-feedback')?.textContent.includes('reviewed'));
+   assert.equal(await page.locator('#e06-world').isVisible(),true,
+    'E06 Current/Lower Garden visualization survives E08 restart and reload');
    await e07('restart');
    assert.match(await page.locator('#stage').innerText(),/opening/);
    await page.locator('#e06-return').click();
@@ -200,9 +218,12 @@ try{
    assert.equal(await page.locator('#e04-return').isVisible(),true);
    await page.locator('#e04-return').click();
    await page.waitForFunction(()=>document.querySelector('#e05-independent')?.hidden===false);
-   await go('restart-e04');
-   assert.equal(await page.locator('#e05-independent').isVisible(),false);
+   assert.match(await page.locator('#e04-summary').innerText(),/Relative order UNKNOWN/);
+   await page.locator('#e05-independent').click();
+   await page.waitForFunction(()=>document.querySelector('#e04-return')?.hidden===false);
+   assert.equal(await page.locator('#e06-paper').isVisible(),false,
+    'E05 restart keeps the read-only E04 memory return but withdraws E06');
   }finally{await ctx.close();}
  }
- console.log('E04-E07 independent PAPER Chromium PASS: three viewports, two gardens, child-tested E07, four-scene returns, resets, no save');
+ console.log('E04-E09 independent PAPER Chromium PASS: three viewports, two gardens, E07–E09 restart/reload, safe CLOSED hill, no save');
 }finally{await browser.close();}
